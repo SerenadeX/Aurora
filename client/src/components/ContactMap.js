@@ -118,6 +118,7 @@ function ContactMarkers({ markers, clubQth }) {
           }
         );
         line.addTo(map);
+        line.bringToFront();
         linesRef.current.push(line);
       });
     }

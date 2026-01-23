@@ -21,11 +21,19 @@ function App() {
     if (token) {
       const newSocket = io(API_URL, {
         auth: { token },
-        transports: ['websocket', 'polling']
+        transports: ['websocket', 'polling'],
+        reconnection: true,
+        reconnectionAttempts: 5,
+        reconnectionDelay: 1000,
+        timeout: 20000
       });
       
       newSocket.on('connect', () => {
-        console.log('Socket connected');
+        console.log('Socket connected:', newSocket.id);
+      });
+      
+      newSocket.on('disconnect', (reason) => {
+        console.log('Socket disconnected:', reason);
       });
       
       newSocket.on('connect_error', (err) => {
