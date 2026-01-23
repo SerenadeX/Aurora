@@ -193,6 +193,19 @@ app.delete('/api/contacts/:id', authenticateToken, async (req, res) => {
   }
 });
 
+app.delete('/api/admin/contacts/all', authenticateToken, requireAdmin, async (req, res) => {
+  try {
+    const result = await pool.query('DELETE FROM contacts RETURNING id');
+    const deletedCount = result.rowCount;
+    
+    io.emit('allContactsDeleted');
+    res.json({ success: true, deletedCount });
+  } catch (err) {
+    console.error('Error deleting all contacts:', err);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
 app.get('/api/callsign/:callsign', authenticateToken, async (req, res) => {
   const { callsign } = req.params;
   
