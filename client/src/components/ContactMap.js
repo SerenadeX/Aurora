@@ -4,10 +4,10 @@ import L from 'leaflet';
 import ARRL_SECTIONS, { getCountySection, getStateSection, SPLIT_STATES } from '../data/arrlSections';
 
 const SECTION_COLORS = [
-  '#22d3ee', '#34d399', '#a78bfa', '#fb923c', 
-  '#f472b6', '#facc15', '#60a5fa', '#4ade80',
-  '#c084fc', '#f87171', '#2dd4bf', '#fbbf24',
-  '#818cf8', '#fb7185', '#a3e635', '#38bdf8'
+  '#5eadb8', '#6ba88f', '#8a7ab3', '#b8855e', 
+  '#a87a8f', '#b8a85e', '#6e8fb8', '#6ba87a',
+  '#9a7ab3', '#b87a7a', '#5ea8a0', '#b8a05e',
+  '#7a7fb3', '#b87a8a', '#8aa86e', '#5ea8b8'
 ];
 
 function assignColorsToSections(workedSections) {
@@ -112,10 +112,9 @@ function ContactMarkers({ markers, clubQth }) {
         const line = L.polyline(
           [[clubQth.lat, clubQth.lon], [m.lat, m.lon]],
           { 
-            color: '#22c55e', 
-            weight: 1.5, 
-            opacity: 0.5,
-            dashArray: '4, 4'
+            color: '#ffffff', 
+            weight: 1, 
+            opacity: 0.4
           }
         );
         line.addTo(map);
