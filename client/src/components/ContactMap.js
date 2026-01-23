@@ -1,6 +1,8 @@
 import React, { useMemo, useEffect, useState, useRef } from 'react';
 import { MapContainer, TileLayer, GeoJSON, useMap } from 'react-leaflet';
 import L from 'leaflet';
+import union from '@turf/union';
+import { polygon, multiPolygon } from '@turf/helpers';
 import ARRL_SECTIONS, { getCountySection, getStateSection, SPLIT_STATES } from '../data/arrlSections';
 
 const SECTION_COLORS = [
@@ -331,27 +333,40 @@ function ContactMap({ sectionCounts, contactMarkers = [], clubQth = null }) {
     });
     
     const features = Object.entries(sectionCounties).map(([section, counties]) => {
-      const allCoords = [];
-      counties.forEach(county => {
-        if (county.geometry.type === 'Polygon') {
-          allCoords.push(county.geometry.coordinates);
-        } else if (county.geometry.type === 'MultiPolygon') {
-          county.geometry.coordinates.forEach(poly => allCoords.push(poly));
+      try {
+        const turfPolygons = counties.map(county => {
+          if (county.geometry.type === 'Polygon') {
+            return polygon(county.geometry.coordinates);
+          } else if (county.geometry.type === 'MultiPolygon') {
+            return multiPolygon(county.geometry.coordinates);
+          }
+          return null;
+        }).filter(Boolean);
+        
+        if (turfPolygons.length === 0) return null;
+        
+        let merged = turfPolygons[0];
+        for (let i = 1; i < turfPolygons.length; i++) {
+          try {
+            merged = union(merged, turfPolygons[i]);
+          } catch (e) {
+            // If union fails, skip this polygon
+          }
         }
-      });
-      
-      return {
-        type: 'Feature',
-        properties: {
-          section,
-          name: ARRL_SECTIONS[section]?.name || section
-        },
-        geometry: {
-          type: 'MultiPolygon',
-          coordinates: allCoords
-        }
-      };
-    });
+        
+        return {
+          type: 'Feature',
+          properties: {
+            section,
+            name: ARRL_SECTIONS[section]?.name || section
+          },
+          geometry: merged.geometry
+        };
+      } catch (e) {
+        console.error(`Failed to merge section ${section}:`, e);
+        return null;
+      }
+    }).filter(Boolean);
     
     const centers = {};
     Object.entries(sectionBounds).forEach(([section, bounds]) => {
