@@ -5,6 +5,7 @@ const cors = require('cors');
 const jwt = require('jsonwebtoken');
 const { Pool } = require('pg');
 const callsignLookup = require('./services/callsignLookup');
+const adifService = require('./services/adifService');
 
 const app = express();
 const server = http.createServer(app);
@@ -359,6 +360,135 @@ app.put('/api/objectives/:id', authenticateToken, requireAdmin, async (req, res)
   }
 });
 
+app.get('/api/admin/export', authenticateToken, requireAdmin, async (req, res) => {
+  try {
+    const result = await pool.query('SELECT * FROM contacts ORDER BY timestamp ASC');
+    const settings = await pool.query('SELECT key, value FROM settings');
+    const settingsObj = {};
+    settings.rows.forEach(row => { settingsObj[row.key] = row.value; });
+    
+    const adifContent = adifService.generateAdif(result.rows, settingsObj);
+    
+    res.setHeader('Content-Type', 'text/plain');
+    res.setHeader('Content-Disposition', `attachment; filename="aurora_export_${new Date().toISOString().split('T')[0]}.adi"`);
+    res.send(adifContent);
+  } catch (err) {
+    console.error('Error exporting ADIF:', err);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+app.post('/api/admin/backup', authenticateToken, requireAdmin, async (req, res) => {
+  try {
+    const result = await pool.query('SELECT * FROM contacts ORDER BY timestamp ASC');
+    const adifContent = adifService.generateAdif(result.rows);
+    const backup = await adifService.saveBackup(adifContent);
+    
+    console.log(`Backup created: ${backup.filename} (${result.rows.length} contacts)`);
+    res.json({ 
+      success: true, 
+      filename: backup.filename,
+      contactCount: result.rows.length
+    });
+  } catch (err) {
+    console.error('Error creating backup:', err);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+app.get('/api/admin/backups', authenticateToken, requireAdmin, async (req, res) => {
+  try {
+    const backups = await adifService.listBackups();
+    res.json(backups);
+  } catch (err) {
+    console.error('Error listing backups:', err);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+app.post('/api/admin/import', authenticateToken, requireAdmin, async (req, res) => {
+  const { adifContent, replaceAll } = req.body;
+  
+  if (!adifContent) {
+    return res.status(400).json({ error: 'ADIF content required' });
+  }
+  
+  try {
+    const contacts = adifService.parseAdif(adifContent);
+    
+    if (contacts.length === 0) {
+      return res.status(400).json({ error: 'No valid contacts found in ADIF file' });
+    }
+    
+    if (replaceAll) {
+      await pool.query('DELETE FROM contacts');
+      console.log('Cleared all existing contacts for import');
+    }
+    
+    let imported = 0;
+    for (const contact of contacts) {
+      await pool.query(
+        `INSERT INTO contacts 
+         (station_callsign, operator_callsign, contact_callsign, frequency, mode, class, section, 
+          contact_grid, contact_lat, contact_lon, contact_city, contact_state, timestamp)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+        [
+          contact.station_callsign,
+          contact.operator_callsign,
+          contact.contact_callsign,
+          contact.frequency,
+          contact.mode,
+          contact.class,
+          contact.section,
+          contact.contact_grid,
+          contact.contact_lat,
+          contact.contact_lon,
+          contact.contact_city,
+          contact.contact_state,
+          contact.timestamp
+        ]
+      );
+      imported++;
+    }
+    
+    console.log(`Imported ${imported} contacts from ADIF`);
+    io.emit('contactsImported', { count: imported });
+    res.json({ success: true, imported });
+  } catch (err) {
+    console.error('Error importing ADIF:', err);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+const BACKUP_INTERVAL_MS = 2 * 60 * 60 * 1000;
+let lastBackupContactCount = 0;
+
+const runAutoBackup = async () => {
+  try {
+    const result = await pool.query('SELECT COUNT(*) as count FROM contacts');
+    const currentCount = parseInt(result.rows[0].count);
+    
+    if (currentCount === 0) {
+      console.log('Auto-backup skipped: no contacts to backup');
+      return;
+    }
+    
+    if (currentCount === lastBackupContactCount) {
+      console.log('Auto-backup skipped: no changes since last backup');
+      return;
+    }
+    
+    const contacts = await pool.query('SELECT * FROM contacts ORDER BY timestamp ASC');
+    const adifContent = adifService.generateAdif(contacts.rows);
+    const backup = await adifService.saveBackup(adifContent);
+    
+    lastBackupContactCount = currentCount;
+    console.log(`Auto-backup completed: ${backup.filename} (${currentCount} contacts)`);
+  } catch (err) {
+    console.error('Auto-backup failed:', err);
+  }
+};
+
 const initAdmin = async () => {
   try {
     await pool.query(
@@ -398,4 +528,7 @@ const PORT = process.env.PORT || 3001;
 server.listen(PORT, async () => {
   console.log(`Aurora API running on port ${PORT}`);
   await initAdmin();
+  
+  setInterval(runAutoBackup, BACKUP_INTERVAL_MS);
+  console.log(`Auto-backup scheduled every ${BACKUP_INTERVAL_MS / 1000 / 60} minutes`);
 });
