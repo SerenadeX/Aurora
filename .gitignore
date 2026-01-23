@@ -1,0 +1,17 @@
+node_modules/
+.env
+*.log
+.DS_Store
+
+# Docker
+postgres_data/
+
+# Build outputs
+client/build/
+api/dist/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo

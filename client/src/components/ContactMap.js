@@ -1,0 +1,332 @@
+import React, { useMemo, useEffect, useState, useRef } from 'react';
+import { MapContainer, TileLayer, GeoJSON, useMap } from 'react-leaflet';
+import L from 'leaflet';
+import ARRL_SECTIONS, { getCountySection, getStateSection, SPLIT_STATES } from '../data/arrlSections';
+
+const SECTION_COLORS = [
+  '#22d3ee', '#34d399', '#a78bfa', '#fb923c', 
+  '#f472b6', '#facc15', '#60a5fa', '#4ade80',
+  '#c084fc', '#f87171', '#2dd4bf', '#fbbf24',
+  '#818cf8', '#fb7185', '#a3e635', '#38bdf8'
+];
+
+function assignColorsToSections(workedSections) {
+  const assignments = {};
+  const workedList = Object.keys(workedSections).sort();
+  workedList.forEach((section, index) => {
+    assignments[section] = index % SECTION_COLORS.length;
+  });
+  return assignments;
+}
+
+function SectionLabels({ sectionCounts, sectionCenters, colorAssignments }) {
+  const map = useMap();
+  const markersRef = useRef([]);
+  
+  useEffect(() => {
+    markersRef.current.forEach(m => m.remove());
+    markersRef.current = [];
+    
+    Object.entries(sectionCounts).forEach(([section, count]) => {
+      if (count <= 0 || !sectionCenters[section]) return;
+      
+      const center = sectionCenters[section];
+      const color = SECTION_COLORS[colorAssignments[section] % SECTION_COLORS.length];
+      
+      const icon = L.divIcon({
+        className: 'section-label',
+        html: `<div style="
+          background: rgba(15, 23, 42, 0.95);
+          color: ${color};
+          padding: 6px 10px;
+          border-radius: 6px;
+          font-weight: bold;
+          font-size: 12px;
+          text-align: center;
+          white-space: nowrap;
+          border: 2px solid ${color};
+          box-shadow: 0 2px 8px rgba(0,0,0,0.5);
+          pointer-events: none;
+        ">
+          <div style="font-size: 11px; opacity: 0.9;">${section}</div>
+          <div style="font-size: 18px;">${count}</div>
+        </div>`,
+        iconSize: [60, 50],
+        iconAnchor: [30, 25]
+      });
+      
+      const marker = L.marker(center, { icon, interactive: false });
+      marker.addTo(map);
+      markersRef.current.push(marker);
+    });
+    
+    return () => {
+      markersRef.current.forEach(m => m.remove());
+      markersRef.current = [];
+    };
+  }, [map, sectionCounts, sectionCenters, colorAssignments]);
+  
+  return null;
+}
+
+function ContactMap({ sectionCounts }) {
+  const [countyData, setCountyData] = useState(null);
+  const [stateData, setStateData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [sectionCenters, setSectionCenters] = useState({});
+
+  useEffect(() => {
+    const loadData = async () => {
+      try {
+        const [countyRes, stateRes] = await Promise.all([
+          fetch('https://raw.githubusercontent.com/plotly/datasets/master/geojson-counties-fips.json'),
+          fetch('https://raw.githubusercontent.com/PublicaMundi/MappingAPI/master/data/geojson/us-states.json')
+        ]);
+        
+        const counties = await countyRes.json();
+        const states = await stateRes.json();
+        
+        setCountyData(counties);
+        setStateData(states);
+        setLoading(false);
+      } catch (err) {
+        console.error('Failed to load GeoJSON:', err);
+        setLoading(false);
+      }
+    };
+    
+    loadData();
+  }, []);
+
+  const colorAssignments = useMemo(() => {
+    return assignColorsToSections(sectionCounts);
+  }, [sectionCounts]);
+
+  const processedGeoData = useMemo(() => {
+    if (!stateData) return null;
+    
+    const centers = {};
+    
+    const features = stateData.features.map(feature => {
+      const stateName = feature.properties.name;
+      let section = null;
+      
+      if (!SPLIT_STATES.includes(stateName)) {
+        section = getStateSection(stateName);
+      }
+      
+      if (section) {
+        const bounds = L.geoJSON(feature).getBounds();
+        centers[section] = [bounds.getCenter().lat, bounds.getCenter().lng];
+      }
+      
+      return {
+        ...feature,
+        properties: {
+          ...feature.properties,
+          section,
+          isSplitState: SPLIT_STATES.includes(stateName)
+        }
+      };
+    });
+    
+    setSectionCenters(prev => ({ ...prev, ...centers }));
+    
+    return { type: 'FeatureCollection', features };
+  }, [stateData]);
+
+  const processedCountyData = useMemo(() => {
+    if (!countyData) return null;
+    
+    const FIPS_TO_STATE = {
+      '01': 'Alabama', '02': 'Alaska', '04': 'Arizona', '05': 'Arkansas',
+      '06': 'California', '08': 'Colorado', '09': 'Connecticut', '10': 'Delaware',
+      '11': 'District of Columbia', '12': 'Florida', '13': 'Georgia', '15': 'Hawaii',
+      '16': 'Idaho', '17': 'Illinois', '18': 'Indiana', '19': 'Iowa',
+      '20': 'Kansas', '21': 'Kentucky', '22': 'Louisiana', '23': 'Maine',
+      '24': 'Maryland', '25': 'Massachusetts', '26': 'Michigan', '27': 'Minnesota',
+      '28': 'Mississippi', '29': 'Missouri', '30': 'Montana', '31': 'Nebraska',
+      '32': 'Nevada', '33': 'New Hampshire', '34': 'New Jersey', '35': 'New Mexico',
+      '36': 'New York', '37': 'North Carolina', '38': 'North Dakota', '39': 'Ohio',
+      '40': 'Oklahoma', '41': 'Oregon', '42': 'Pennsylvania', '44': 'Rhode Island',
+      '45': 'South Carolina', '46': 'South Dakota', '47': 'Tennessee', '48': 'Texas',
+      '49': 'Utah', '50': 'Vermont', '51': 'Virginia', '53': 'Washington',
+      '54': 'West Virginia', '55': 'Wisconsin', '56': 'Wyoming', '72': 'Puerto Rico'
+    };
+    
+    const sectionBounds = {};
+    
+    const features = countyData.features
+      .filter(feature => {
+        const fips = feature.id || feature.properties.GEOID;
+        if (!fips) return false;
+        const stateFips = fips.substring(0, 2);
+        const stateName = FIPS_TO_STATE[stateFips];
+        return SPLIT_STATES.includes(stateName);
+      })
+      .map(feature => {
+        const fips = feature.id || feature.properties.GEOID;
+        const stateFips = fips.substring(0, 2);
+        const stateName = FIPS_TO_STATE[stateFips];
+        const countyName = feature.properties.NAME || feature.properties.name || '';
+        
+        const section = getCountySection(stateName, countyName);
+        
+        if (section) {
+          if (!sectionBounds[section]) {
+            sectionBounds[section] = { lats: [], lngs: [] };
+          }
+          try {
+            const bounds = L.geoJSON(feature).getBounds();
+            sectionBounds[section].lats.push(bounds.getCenter().lat);
+            sectionBounds[section].lngs.push(bounds.getCenter().lng);
+          } catch (e) {}
+        }
+        
+        return {
+          ...feature,
+          properties: {
+            ...feature.properties,
+            stateName,
+            section
+          }
+        };
+      });
+    
+    const centers = {};
+    Object.entries(sectionBounds).forEach(([section, bounds]) => {
+      if (bounds.lats.length > 0) {
+        const avgLat = bounds.lats.reduce((a, b) => a + b, 0) / bounds.lats.length;
+        const avgLng = bounds.lngs.reduce((a, b) => a + b, 0) / bounds.lngs.length;
+        centers[section] = [avgLat, avgLng];
+      }
+    });
+    
+    setSectionCenters(prev => ({ ...prev, ...centers }));
+    
+    return { type: 'FeatureCollection', features };
+  }, [countyData]);
+
+  const styleState = (feature) => {
+    const { section, isSplitState } = feature.properties;
+    
+    if (isSplitState) {
+      return {
+        fillColor: 'transparent',
+        weight: 1,
+        opacity: 0.3,
+        color: 'rgba(148, 163, 184, 0.3)',
+        fillOpacity: 0
+      };
+    }
+    
+    const isWorked = section && sectionCounts[section] > 0;
+    const color = isWorked ? SECTION_COLORS[colorAssignments[section] % SECTION_COLORS.length] : null;
+    
+    return {
+      fillColor: isWorked ? color : 'transparent',
+      weight: isWorked ? 2 : 1,
+      opacity: 1,
+      color: isWorked ? color : 'rgba(148, 163, 184, 0.4)',
+      fillOpacity: isWorked ? 0.5 : 0
+    };
+  };
+
+  const styleCounty = (feature) => {
+    const { section } = feature.properties;
+    const isWorked = section && sectionCounts[section] > 0;
+    const color = isWorked ? SECTION_COLORS[colorAssignments[section] % SECTION_COLORS.length] : null;
+    
+    return {
+      fillColor: isWorked ? color : 'transparent',
+      weight: isWorked ? 1 : 0.5,
+      opacity: 1,
+      color: isWorked ? color : 'rgba(148, 163, 184, 0.2)',
+      fillOpacity: isWorked ? 0.5 : 0
+    };
+  };
+
+  const onEachState = (feature, layer) => {
+    const { section, isSplitState } = feature.properties;
+    if (isSplitState) return;
+    
+    const sectionInfo = section ? ARRL_SECTIONS[section] : null;
+    const sectionName = sectionInfo?.name || feature.properties.name;
+    const count = section ? (sectionCounts[section] || 0) : 0;
+    
+    layer.bindTooltip(
+      `<strong>${section || '?'}</strong> - ${sectionName}<br/>Contacts: ${count}`,
+      { sticky: true }
+    );
+  };
+
+  const onEachCounty = (feature, layer) => {
+    const { section, stateName } = feature.properties;
+    const countyName = feature.properties.NAME || feature.properties.name;
+    const sectionInfo = section ? ARRL_SECTIONS[section] : null;
+    const count = section ? (sectionCounts[section] || 0) : 0;
+    
+    layer.bindTooltip(
+      `<strong>${section || '?'}</strong> - ${sectionInfo?.name || 'Unknown'}<br/>${countyName}, ${stateName}<br/>Contacts: ${count}`,
+      { sticky: true }
+    );
+  };
+
+  const center = [39.8283, -98.5795];
+
+  return (
+    <MapContainer
+      center={center}
+      zoom={4}
+      style={{ height: '100%', width: '100%' }}
+      scrollWheelZoom={true}
+    >
+      <TileLayer
+        attribution='&copy; OpenStreetMap'
+        url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
+      />
+      {processedGeoData && (
+        <GeoJSON 
+          key="states"
+          data={processedGeoData} 
+          style={styleState}
+          onEachFeature={onEachState}
+        />
+      )}
+      {processedCountyData && (
+        <GeoJSON 
+          key="counties"
+          data={processedCountyData} 
+          style={styleCounty}
+          onEachFeature={onEachCounty}
+        />
+      )}
+      {!loading && (
+        <SectionLabels 
+          sectionCounts={sectionCounts} 
+          sectionCenters={sectionCenters}
+          colorAssignments={colorAssignments}
+        />
+      )}
+      {loading && (
+        <div style={{
+          position: 'absolute',
+          top: '50%',
+          left: '50%',
+          transform: 'translate(-50%, -50%)',
+          background: 'rgba(0,0,0,0.8)',
+          padding: '1.5rem',
+          borderRadius: '0.75rem',
+          color: 'white',
+          zIndex: 1000,
+          textAlign: 'center'
+        }}>
+          <div style={{ marginBottom: '0.5rem' }}>Loading ARRL sections...</div>
+          <div style={{ fontSize: '0.8rem', opacity: 0.7 }}>Fetching boundary data</div>
+        </div>
+      )}
+    </MapContainer>
+  );
+}
+
+export default ContactMap;

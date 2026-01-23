@@ -1,0 +1,65 @@
+const SECTION_GEOJSON_URL = 'https://raw.githubusercontent.com/johan/world.geo.json/master/countries/USA.geo.json';
+const CANADA_GEOJSON_URL = 'https://raw.githubusercontent.com/codeforamerica/click_that_hood/master/public/data/canada.geojson';
+
+const STATE_TO_SECTION = {
+  "Alabama": "AL",
+  "Alaska": "AK",
+  "Arizona": "AZ",
+  "Arkansas": "AR",
+  "Colorado": "CO",
+  "Connecticut": "CT",
+  "Delaware": "DE",
+  "Georgia": "GA",
+  "Hawaii": "HI",
+  "Idaho": "ID",
+  "Illinois": "IL",
+  "Indiana": "IN",
+  "Iowa": "IA",
+  "Kansas": "KS",
+  "Kentucky": "KY",
+  "Louisiana": "LA",
+  "Maine": "ME",
+  "Michigan": "MI",
+  "Minnesota": "MN",
+  "Mississippi": "MS",
+  "Missouri": "MO",
+  "Montana": "MT",
+  "Nebraska": "NE",
+  "Nevada": "NV",
+  "New Hampshire": "NH",
+  "New Mexico": "NM",
+  "North Carolina": "NC",
+  "North Dakota": "ND",
+  "Ohio": "OH",
+  "Oklahoma": "OK",
+  "Oregon": "OR",
+  "Rhode Island": "RI",
+  "South Carolina": "SC",
+  "South Dakota": "SD",
+  "Tennessee": "TN",
+  "Utah": "UT",
+  "Vermont": "VT",
+  "Virginia": "VA",
+  "West Virginia": "WV",
+  "Wisconsin": "WI",
+  "Wyoming": "WY",
+  "District of Columbia": "MDC"
+};
+
+const PROVINCE_TO_SECTION = {
+  "Alberta": "AB",
+  "British Columbia": "BC",
+  "Manitoba": "MB",
+  "New Brunswick": "MAR",
+  "Newfoundland and Labrador": "MAR",
+  "Nova Scotia": "MAR",
+  "Prince Edward Island": "MAR",
+  "Ontario": "ON",
+  "Quebec": "QC",
+  "Saskatchewan": "SK",
+  "Northwest Territories": "NT",
+  "Nunavut": "NT",
+  "Yukon": "NT"
+};
+
+export { STATE_TO_SECTION, PROVINCE_TO_SECTION };

@@ -1,0 +1,57 @@
+version: '3.8'
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: aurora-db
+    environment:
+      POSTGRES_USER: aurora
+      POSTGRES_PASSWORD: aurora_secret
+      POSTGRES_DB: aurora
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aurora"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build: ./api
+    container_name: aurora-api
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgres://aurora:aurora_secret@db:5432/aurora
+      JWT_SECRET: aurora_jwt_secret_change_in_production
+      ADMIN_CALLSIGN: ${ADMIN_CALLSIGN:-N0CALL}
+      CLUB_CALLSIGN: ${CLUB_CALLSIGN:-}
+      HAMQTH_USER: ${HAMQTH_USER:-}
+      HAMQTH_PASS: ${HAMQTH_PASS:-}
+    ports:
+      - "3001:3001"
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./api:/app
+      - /app/node_modules
+
+  client:
+    build: ./client
+    container_name: aurora-client
+    ports:
+      - "3002:3000"
+    depends_on:
+      - api
+    volumes:
+      - ./client:/app
+      - /app/node_modules
+    environment:
+      - WATCHPACK_POLLING=true
+
+volumes:
+  postgres_data:
