@@ -5,8 +5,23 @@ import Dashboard from './components/Dashboard';
 import Admin from './components/Admin';
 import MapView from './components/MapView';
 
-const API_PORT = process.env.REACT_APP_API_PORT || '30017';
-const API_URL = process.env.REACT_APP_API_URL || `http://${window.location.hostname}:${API_PORT}`;
+const getApiUrl = () => {
+  if (process.env.REACT_APP_API_URL) return process.env.REACT_APP_API_URL;
+  
+  // If accessed via HTTPS or standard ports (80/443), assume reverse proxy - use same origin
+  if (window.location.protocol === 'https:' || 
+      window.location.port === '' || 
+      window.location.port === '80' || 
+      window.location.port === '443') {
+    return '';  // Use relative URLs (same origin)
+  }
+  
+  // Development: use explicit API port
+  const apiPort = process.env.REACT_APP_API_PORT || '30017';
+  return `http://${window.location.hostname}:${apiPort}`;
+};
+
+const API_URL = getApiUrl();
 
 function App() {
   const [token, setToken] = useState(localStorage.getItem('aurora_token'));
