@@ -527,60 +527,49 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
 
       <div className="card">
         <h2 className="card-title">Recent Contacts</h2>
-        <div className="table-scroll">
-          <table className="contacts-table">
-            <thead>
-              <tr>
-                <th>Time</th>
-                <th>Callsign</th>
-                <th>QTH</th>
-                <th>Freq</th>
-                <th>Mode</th>
-                <th>Class</th>
-                <th>Section</th>
-                <th>Op</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              {contacts.map(contact => (
-                <tr 
-                  key={contact.id}
-                  className={contact.id === newContactId ? 'new-contact-flash' : ''}
+        <div className="contacts-list">
+          {contacts.map(contact => (
+            <div 
+              key={contact.id}
+              className={`contact-row ${contact.id === newContactId ? 'new-contact-flash' : ''}`}
+            >
+              <div className="contact-main">
+                <span className="contact-callsign">{contact.contact_callsign}</span>
+                <span className="contact-exchange">{contact.class} {contact.section}</span>
+                {contact.contact_grid && <span className="grid-badge">{contact.contact_grid}</span>}
+              </div>
+              <div className="contact-details">
+                <span className="contact-freq">{parseFloat(contact.frequency).toFixed(3)} MHz</span>
+                <span className="contact-mode">{contact.mode}</span>
+                <span className="contact-time">{formatTime(contact.timestamp)}</span>
+                <span className="contact-op">op: {contact.operator_callsign}</span>
+              </div>
+              {(contact.contact_city || contact.contact_state) && (
+                <div className="contact-qth">
+                  {contact.contact_city}{contact.contact_city && contact.contact_state && ', '}{contact.contact_state}
+                </div>
+              )}
+              <div className="contact-actions">
+                <button 
+                  className="btn-icon" 
+                  onClick={() => handleEdit(contact)}
+                  title="Edit"
                 >
-                  <td>{formatTime(contact.timestamp)}</td>
-                  <td><strong>{contact.contact_callsign}</strong></td>
-                  <td className="qth-cell">
-                    {contact.contact_grid && <span className="grid-badge">{contact.contact_grid}</span>}
-                    {contact.contact_city && contact.contact_state && (
-                      <span className="qth-location">{contact.contact_city}, {contact.contact_state}</span>
-                    )}
-                  </td>
-                  <td>{parseFloat(contact.frequency).toFixed(3)}</td>
-                  <td>{contact.mode}</td>
-                  <td>{contact.class}</td>
-                  <td>{contact.section}</td>
-                  <td>{contact.operator_callsign}</td>
-                  <td className="actions-cell">
-                    <button 
-                      className="btn-icon" 
-                      onClick={() => handleEdit(contact)}
-                      title="Edit"
-                    >
-                      ✎
-                    </button>
-                    <button 
-                      className="btn-icon delete" 
-                      onClick={() => handleDelete(contact.id)}
-                      title="Delete"
-                    >
-                      ✕
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                  ✎
+                </button>
+                <button 
+                  className="btn-icon delete" 
+                  onClick={() => handleDelete(contact.id)}
+                  title="Delete"
+                >
+                  ✕
+                </button>
+              </div>
+            </div>
+          ))}
+          {contacts.length === 0 && (
+            <div className="contacts-empty">No contacts logged yet</div>
+          )}
         </div>
       </div>
     </main>
