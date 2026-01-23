@@ -10,6 +10,7 @@ const CLASSES = [
 
 function EventSettings({ token, apiUrl, onSettingsChange }) {
   const [settings, setSettings] = useState({
+    club_callsign: '',
     club_grid: '',
     club_section: '',
     event_class: 'O',
@@ -67,6 +68,17 @@ function EventSettings({ token, apiUrl, onSettingsChange }) {
       
       <div className="settings-grid">
         <div className="form-group">
+          <label>Club Callsign</label>
+          <input
+            type="text"
+            value={settings.club_callsign}
+            onChange={(e) => handleChange('club_callsign', e.target.value.toUpperCase())}
+            placeholder="W1AW"
+            maxLength="10"
+          />
+        </div>
+        
+        <div className="form-group">
           <label>Club QTH Grid Square</label>
           <input
             type="text"
@@ -118,7 +130,7 @@ function EventSettings({ token, apiUrl, onSettingsChange }) {
       </div>
       
       <div className="exchange-preview">
-        <strong>Your Exchange:</strong> {settings.event_category}{settings.event_class} {settings.club_section || '???'}
+        <strong>Your Exchange:</strong> {settings.club_callsign || '???'} {settings.event_category}{settings.event_class} {settings.club_section || '???'}
         {settings.club_grid && <span className="grid-info"> (Grid: {settings.club_grid})</span>}
       </div>
       

@@ -409,6 +409,7 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
         {settings.club_section && (
           <div className="exchange-display">
             <span className="exchange-label">Your Exchange:</span>
+            {settings.club_callsign && <span className="exchange-callsign">{settings.club_callsign}</span>}
             <span className="exchange-value">{settings.event_category}{settings.event_class} {settings.club_section}</span>
             {settings.club_grid && <span className="exchange-grid">Grid: {settings.club_grid}</span>}
           </div>

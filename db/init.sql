@@ -68,6 +68,7 @@ CREATE TABLE objectives (
 
 -- Initialize default settings
 INSERT INTO settings (key, value) VALUES 
+    ('club_callsign', ''),
     ('club_grid', ''),
     ('club_section', ''),
     ('event_class', 'O'),

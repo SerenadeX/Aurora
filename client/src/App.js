@@ -60,29 +60,29 @@ function App() {
         <div className="logo">Aurora</div>
         <div className="user-info">
           {user.isAdmin && (
-            <div className="tabs">
+            <>
               <button
-                className={`tab ${view === 'dashboard' ? 'active' : ''}`}
+                className={`header-btn ${view === 'dashboard' ? 'active' : ''}`}
                 onClick={() => setView('dashboard')}
               >
                 Logger
               </button>
               <button
-                className={`tab ${view === 'admin' ? 'active' : ''}`}
+                className={`header-btn ${view === 'admin' ? 'active' : ''}`}
                 onClick={() => setView('admin')}
               >
                 Admin
               </button>
-            </div>
+            </>
           )}
           <button 
-            className="btn btn-secondary btn-small"
+            className="header-btn"
             onClick={() => setShowObjectives(true)}
           >
             Objectives
           </button>
           <span className="callsign-badge">{user.callsign}</span>
-          <button className="btn btn-secondary btn-small" onClick={handleLogout}>
+          <button className="header-btn" onClick={handleLogout}>
             Logout
           </button>
         </div>

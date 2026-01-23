@@ -67,9 +67,33 @@ html {
 .callsign-badge {
   background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
   padding: 0.5rem 1rem;
-  border-radius: 2rem;
+  border-radius: 0.5rem;
   font-weight: 600;
   font-size: 0.875rem;
+}
+
+.header-btn {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  color: var(--text-secondary);
+  padding: 0.5rem 1rem;
+  border-radius: 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.header-btn:hover {
+  background: var(--bg-card);
+  color: var(--text-primary);
+  border-color: var(--accent-primary);
+}
+
+.header-btn.active {
+  background: var(--accent-primary);
+  color: var(--bg-primary);
+  border-color: var(--accent-primary);
 }
 
 .main-content {
@@ -342,6 +366,13 @@ html {
   font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.05em;
+}
+
+.exchange-callsign {
+  font-size: 1.5rem;
+  font-weight: 700;
+  font-family: 'Monaco', 'Menlo', monospace;
+  color: var(--accent-primary);
 }
 
 .exchange-value {
