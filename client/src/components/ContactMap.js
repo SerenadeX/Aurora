@@ -1,8 +1,8 @@
-import React, { useMemo, useEffect, useState, useRef } from 'react';
+import React, { useMemo, useEffect, useState, useRef, useCallback } from 'react';
 import { MapContainer, TileLayer, GeoJSON, useMap } from 'react-leaflet';
 import L from 'leaflet';
-import union from '@turf/union';
-import { polygon, multiPolygon } from '@turf/helpers';
+import dissolve from '@turf/dissolve';
+import { featureCollection } from '@turf/helpers';
 import ARRL_SECTIONS, { getCountySection, getStateSection, SPLIT_STATES } from '../data/arrlSections';
 
 const SECTION_COLORS = [
@@ -21,23 +21,31 @@ function assignColorsToSections(workedSections) {
   return assignments;
 }
 
-function SectionLabels({ sectionCounts, sectionCenters, colorAssignments }) {
+function SectionLabels({ sectionCounts, sectionCenters, colorAssignments, sectionBounds }) {
   const map = useMap();
   const markersRef = useRef([]);
   const paneCreated = useRef(false);
   
-  useEffect(() => {
-    if (!paneCreated.current) {
-      map.createPane('labelsPane');
-      map.getPane('labelsPane').style.zIndex = 610;
-      paneCreated.current = true;
-    }
-    
+  const updateLabels = useCallback(() => {
     markersRef.current.forEach(m => m.remove());
     markersRef.current = [];
     
+    const mapBounds = map.getBounds();
+    const mapWidth = mapBounds.getEast() - mapBounds.getWest();
+    const mapHeight = mapBounds.getNorth() - mapBounds.getSouth();
+    const mapArea = mapWidth * mapHeight;
+    
     Object.entries(sectionCounts).forEach(([section, count]) => {
       if (count <= 0 || !sectionCenters[section]) return;
+      
+      const bounds = sectionBounds?.[section];
+      if (bounds) {
+        const sectionWidth = Math.abs(bounds.maxLng - bounds.minLng);
+        const sectionHeight = Math.abs(bounds.maxLat - bounds.minLat);
+        const sectionArea = sectionWidth * sectionHeight;
+        
+        if (sectionArea / mapArea < 0.1) return;
+      }
       
       const center = sectionCenters[section];
       const color = SECTION_COLORS[colorAssignments[section] % SECTION_COLORS.length];
@@ -68,12 +76,27 @@ function SectionLabels({ sectionCounts, sectionCenters, colorAssignments }) {
       marker.addTo(map);
       markersRef.current.push(marker);
     });
+  }, [map, sectionCounts, sectionCenters, colorAssignments, sectionBounds]);
+  
+  useEffect(() => {
+    if (!paneCreated.current) {
+      map.createPane('labelsPane');
+      map.getPane('labelsPane').style.zIndex = 610;
+      paneCreated.current = true;
+    }
+    
+    updateLabels();
+    
+    map.on('zoomend', updateLabels);
+    map.on('moveend', updateLabels);
     
     return () => {
       markersRef.current.forEach(m => m.remove());
       markersRef.current = [];
+      map.off('zoomend', updateLabels);
+      map.off('moveend', updateLabels);
     };
-  }, [map, sectionCounts, sectionCenters, colorAssignments]);
+  }, [map, updateLabels]);
   
   return null;
 }
@@ -225,6 +248,7 @@ function ContactMap({ sectionCounts, contactMarkers = [], clubQth = null }) {
   const [stateData, setStateData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [sectionCenters, setSectionCenters] = useState({});
+  const [sectionBounds, setSectionBounds] = useState({});
 
   useEffect(() => {
     const loadData = async () => {
@@ -257,31 +281,36 @@ function ContactMap({ sectionCounts, contactMarkers = [], clubQth = null }) {
     if (!stateData) return null;
     
     const centers = {};
+    const bounds = {};
     
     const features = stateData.features.map(feature => {
-      const stateName = feature.properties.name;
-      let section = null;
-      
-      if (!SPLIT_STATES.includes(stateName)) {
-        section = getStateSection(stateName);
-      }
-      
-      if (section) {
-        const bounds = L.geoJSON(feature).getBounds();
-        centers[section] = [bounds.getCenter().lat, bounds.getCenter().lng];
-      }
-      
-      return {
-        ...feature,
-        properties: {
-          ...feature.properties,
-          section,
-          isSplitState: SPLIT_STATES.includes(stateName)
+        const stateName = feature.properties.name;
+        const isSplitState = SPLIT_STATES.includes(stateName);
+        const section = isSplitState ? null : getStateSection(stateName);
+        
+        if (section) {
+          const geoBounds = L.geoJSON(feature).getBounds();
+          centers[section] = [geoBounds.getCenter().lat, geoBounds.getCenter().lng];
+          bounds[section] = {
+            minLat: geoBounds.getSouth(),
+            maxLat: geoBounds.getNorth(),
+            minLng: geoBounds.getWest(),
+            maxLng: geoBounds.getEast()
+          };
         }
-      };
-    });
+        
+        return {
+          ...feature,
+          properties: {
+            ...feature.properties,
+            section,
+            isSplitState
+          }
+        };
+      });
     
     setSectionCenters(prev => ({ ...prev, ...centers }));
+    setSectionBounds(prev => ({ ...prev, ...bounds }));
     
     return { type: 'FeatureCollection', features };
   }, [stateData]);
@@ -306,7 +335,7 @@ function ContactMap({ sectionCounts, contactMarkers = [], clubQth = null }) {
     };
     
     const sectionCounties = {};
-    const sectionBounds = {};
+    const sectionBoundsTemp = {};
     
     const unmatchedCounties = [];
     countyData.features.forEach(feature => {
@@ -322,52 +351,87 @@ function ContactMap({ sectionCounts, contactMarkers = [], clubQth = null }) {
       if (section) {
         if (!sectionCounties[section]) {
           sectionCounties[section] = [];
-          sectionBounds[section] = { lats: [], lngs: [] };
+          sectionBoundsTemp[section] = { lats: [], lngs: [] };
         }
         sectionCounties[section].push(feature);
         try {
           const bounds = L.geoJSON(feature).getBounds();
-          sectionBounds[section].lats.push(bounds.getCenter().lat);
-          sectionBounds[section].lngs.push(bounds.getCenter().lng);
+          sectionBoundsTemp[section].lats.push(bounds.getCenter().lat);
+          sectionBoundsTemp[section].lngs.push(bounds.getCenter().lng);
         } catch (e) {}
       } else {
         unmatchedCounties.push({ state: stateName, county: countyName });
       }
     });
     
+    console.log('Section processing:', {
+      totalSplitStateCounties: Object.values(sectionCounties).flat().length,
+      sections: Object.keys(sectionCounties),
+      unmatchedCount: unmatchedCounties.length,
+      floridaSections: Object.keys(sectionCounties).filter(s => ['NFL', 'SFL', 'WCF'].includes(s)),
+      countiesPerSection: Object.fromEntries(Object.entries(sectionCounties).map(([k, v]) => [k, v.length]))
+    });
     if (unmatchedCounties.length > 0) {
       console.warn('Unmatched counties:', unmatchedCounties);
     }
     
     const features = Object.entries(sectionCounties).map(([section, counties]) => {
       try {
-        const turfPolygons = counties.map(county => {
+        const polygonFeatures = counties.map(county => {
           if (county.geometry.type === 'Polygon') {
-            return polygon(county.geometry.coordinates);
+            return {
+              type: 'Feature',
+              properties: { section },
+              geometry: county.geometry
+            };
           } else if (county.geometry.type === 'MultiPolygon') {
-            return multiPolygon(county.geometry.coordinates);
+            return {
+              type: 'Feature', 
+              properties: { section },
+              geometry: county.geometry
+            };
           }
           return null;
         }).filter(Boolean);
         
-        if (turfPolygons.length === 0) return null;
+        if (polygonFeatures.length === 0) return null;
         
-        let merged = turfPolygons[0];
-        for (let i = 1; i < turfPolygons.length; i++) {
-          try {
-            merged = union(merged, turfPolygons[i]);
-          } catch (e) {
-            // If union fails, skip this polygon
+        const fc = featureCollection(polygonFeatures);
+        
+        let resultGeometry;
+        let dissolved = false;
+        try {
+          const dissolvedResult = dissolve(fc, { propertyName: 'section' });
+          if (dissolvedResult.features.length > 0) {
+            resultGeometry = dissolvedResult.features[0].geometry;
+            dissolved = true;
           }
+        } catch (dissolveError) {
+          // Dissolve failed, will use fallback
+        }
+        
+        if (!resultGeometry) {
+          const allCoords = [];
+          polygonFeatures.forEach(f => {
+            if (f.geometry.type === 'Polygon') {
+              allCoords.push(f.geometry.coordinates);
+            } else if (f.geometry.type === 'MultiPolygon') {
+              f.geometry.coordinates.forEach(c => {
+                allCoords.push(c);
+              });
+            }
+          });
+          resultGeometry = { type: 'MultiPolygon', coordinates: allCoords };
         }
         
         return {
           type: 'Feature',
           properties: {
             section,
-            name: ARRL_SECTIONS[section]?.name || section
+            name: ARRL_SECTIONS[section]?.name || section,
+            dissolved
           },
-          geometry: merged.geometry
+          geometry: resultGeometry
         };
       } catch (e) {
         console.error(`Failed to merge section ${section}:`, e);
@@ -376,15 +440,23 @@ function ContactMap({ sectionCounts, contactMarkers = [], clubQth = null }) {
     }).filter(Boolean);
     
     const centers = {};
-    Object.entries(sectionBounds).forEach(([section, bounds]) => {
-      if (bounds.lats.length > 0) {
-        const avgLat = bounds.lats.reduce((a, b) => a + b, 0) / bounds.lats.length;
-        const avgLng = bounds.lngs.reduce((a, b) => a + b, 0) / bounds.lngs.length;
+    const boundsData = {};
+    Object.entries(sectionBoundsTemp).forEach(([section, b]) => {
+      if (b.lats.length > 0) {
+        const avgLat = b.lats.reduce((a, c) => a + c, 0) / b.lats.length;
+        const avgLng = b.lngs.reduce((a, c) => a + c, 0) / b.lngs.length;
         centers[section] = [avgLat, avgLng];
+        boundsData[section] = {
+          minLat: Math.min(...b.lats) - 1,
+          maxLat: Math.max(...b.lats) + 1,
+          minLng: Math.min(...b.lngs) - 1,
+          maxLng: Math.max(...b.lngs) + 1
+        };
       }
     });
     
     setSectionCenters(prev => ({ ...prev, ...centers }));
+    setSectionBounds(prev => ({ ...prev, ...boundsData }));
     
     return { type: 'FeatureCollection', features };
   }, [countyData]);
@@ -395,9 +467,9 @@ function ContactMap({ sectionCounts, contactMarkers = [], clubQth = null }) {
     if (isSplitState) {
       return {
         fillColor: 'transparent',
-        weight: 1,
-        opacity: 0.3,
-        color: 'rgba(148, 163, 184, 0.3)',
+        weight: 2,
+        opacity: 1,
+        color: 'rgba(148, 163, 184, 0.5)',
         fillOpacity: 0
       };
     }
@@ -415,25 +487,21 @@ function ContactMap({ sectionCounts, contactMarkers = [], clubQth = null }) {
   };
 
   const styleSection = (feature) => {
-    const { section } = feature.properties;
+    const { section, dissolved } = feature.properties;
     const isWorked = section && sectionCounts[section] > 0;
     const color = isWorked ? SECTION_COLORS[colorAssignments[section] % SECTION_COLORS.length] : null;
     
     return {
       fillColor: isWorked ? color : 'transparent',
-      weight: isWorked ? 2 : 1,
+      weight: dissolved ? 2 : 0,
       opacity: 1,
-      color: isWorked ? color : 'rgba(148, 163, 184, 0.3)',
+      color: dissolved ? (isWorked ? color : 'rgba(148, 163, 184, 0.5)') : 'transparent',
       fillOpacity: isWorked ? 0.5 : 0
     };
   };
 
   const onEachState = (feature, layer) => {
-    const { section, isSplitState } = feature.properties;
-    if (isSplitState) {
-      layer.options.interactive = false;
-      return;
-    }
+    const { section } = feature.properties;
     
     const sectionInfo = section ? ARRL_SECTIONS[section] : null;
     const sectionName = sectionInfo?.name || feature.properties.name;
@@ -466,7 +534,7 @@ function ContactMap({ sectionCounts, contactMarkers = [], clubQth = null }) {
     >
       <TileLayer
         attribution='&copy; OpenStreetMap'
-        url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
+        url="https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png"
       />
       {processedGeoData && (
         <GeoJSON 
@@ -491,6 +559,7 @@ function ContactMap({ sectionCounts, contactMarkers = [], clubQth = null }) {
             sectionCounts={sectionCounts} 
             sectionCenters={sectionCenters}
             colorAssignments={colorAssignments}
+            sectionBounds={sectionBounds}
           />
           <ContactMarkers markers={contactMarkers} clubQth={clubQth} />
           <MapAutoZoom markers={contactMarkers} clubQth={clubQth} />
