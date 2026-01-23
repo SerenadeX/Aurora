@@ -87,6 +87,8 @@ function ContactMarkers({ markers, clubQth }) {
     if (!paneCreated.current) {
       map.createPane('linesPane');
       map.getPane('linesPane').style.zIndex = 620;
+      map.createPane('pinsPane');
+      map.getPane('pinsPane').style.zIndex = 630;
       paneCreated.current = true;
     }
     
@@ -114,7 +116,7 @@ function ContactMarkers({ markers, clubQth }) {
         iconAnchor: [8, 8]
       });
       
-      const clubMarker = L.marker([clubQth.lat, clubQth.lon], { icon: clubIcon, zIndexOffset: 1000 });
+      const clubMarker = L.marker([clubQth.lat, clubQth.lon], { icon: clubIcon, pane: 'pinsPane' });
       clubMarker.bindTooltip(
         `<strong>${clubQth.callsign || 'Club QTH'}</strong>${clubQth.grid ? `<br/>Grid: ${clubQth.grid}` : ''}`,
         { direction: 'top', offset: [0, -10] }
@@ -152,7 +154,7 @@ function ContactMarkers({ markers, clubQth }) {
         iconAnchor: [6, 6]
       });
       
-      const marker = L.marker([m.lat, m.lon], { icon });
+      const marker = L.marker([m.lat, m.lon], { icon, pane: 'pinsPane' });
       marker.bindTooltip(
         `<strong>${m.callsign}</strong>${m.grid ? `<br/>Grid: ${m.grid}` : ''}${m.city && m.state ? `<br/>${m.city}, ${m.state}` : ''}`,
         { direction: 'top', offset: [0, -8] }
