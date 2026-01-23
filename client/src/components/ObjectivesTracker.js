@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import axios from 'axios';
 import { WFD_OBJECTIVES, detectObjectives, calculateObjectiveMultiplier } from '../data/wfdObjectives';
 
-function ObjectivesTracker({ token, apiUrl, contacts, isAdmin }) {
+function ObjectivesTracker({ token, apiUrl, contacts, isAdmin, onUpdate }) {
   const [objectives, setObjectives] = useState({});
   const [loading, setLoading] = useState(true);
 
@@ -45,6 +45,7 @@ function ObjectivesTracker({ token, apiUrl, contacts, isAdmin }) {
           completed: !currentState
         }
       }));
+      if (onUpdate) onUpdate();
     } catch (err) {
       console.error('Error updating objective:', err);
     }

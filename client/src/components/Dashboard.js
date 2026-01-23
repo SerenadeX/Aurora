@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import axios from 'axios';
 import ContactMap from './ContactMap';
 import ObjectivesTracker from './ObjectivesTracker';
+import { WFD_OBJECTIVES, detectObjectives, calculateObjectiveMultiplier } from '../data/wfdObjectives';
 
 const MODES = ['SSB', 'CW', 'FM', 'AM', 'RTTY', 'FT8', 'FT4', 'PSK31', 'JS8'];
 const BANDS = [
@@ -52,11 +53,12 @@ function BarChart({ data, title, color = 'var(--accent-primary)' }) {
   );
 }
 
-function Dashboard({ token, user, socket, apiUrl }) {
+function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjectives }) {
   const [contacts, setContacts] = useState([]);
   const [stats, setStats] = useState({ total_contacts: 0, unique_callsigns: 0, unique_sections: 0, modes_used: 0 });
   const [sectionCounts, setSectionCounts] = useState({});
   const [newContactId, setNewContactId] = useState(null);
+  const [objectives, setObjectives] = useState({});
   
   const chartData = useMemo(() => {
     if (!contacts.length) return { bands: [], sections: [], classes: [], operators: [], modes: [] };
@@ -101,6 +103,30 @@ function Dashboard({ token, user, socket, apiUrl }) {
         state: c.contact_state
       }));
   }, [contacts]);
+
+  const autoDetected = useMemo(() => detectObjectives(contacts), [contacts]);
+
+  const scoreData = useMemo(() => {
+    const completed = {};
+    WFD_OBJECTIVES.forEach(obj => {
+      completed[obj.id] = objectives[obj.id]?.completed || autoDetected[obj.id];
+    });
+    const multiplier = calculateObjectiveMultiplier(completed);
+    
+    const qsoPoints = contacts.reduce((sum, c) => {
+      const mode = c.mode?.toUpperCase();
+      if (mode === 'CW' || ['RTTY', 'PSK31', 'OLIVIA', 'JS8'].includes(mode)) {
+        return sum + 2;
+      }
+      return sum + 1;
+    }, 0);
+    
+    return {
+      qsoPoints,
+      multiplier: multiplier + 1,
+      totalScore: qsoPoints * (multiplier + 1)
+    };
+  }, [contacts, objectives, autoDetected]);
   
   const [form, setForm] = useState({
     contactCallsign: '',
@@ -149,11 +175,23 @@ function Dashboard({ token, user, socket, apiUrl }) {
     }
   }, [apiUrl, token]);
 
+  const fetchObjectives = useCallback(async () => {
+    try {
+      const response = await axios.get(`${apiUrl}/api/objectives`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      setObjectives(response.data);
+    } catch (err) {
+      console.error('Error fetching objectives:', err);
+    }
+  }, [apiUrl, token]);
+
   useEffect(() => {
     fetchContacts();
     fetchStats();
     fetchSectionCounts();
-  }, [fetchContacts, fetchStats, fetchSectionCounts]);
+    fetchObjectives();
+  }, [fetchContacts, fetchStats, fetchSectionCounts, fetchObjectives]);
 
   useEffect(() => {
     if (socket) {
@@ -240,7 +278,22 @@ function Dashboard({ token, user, socket, apiUrl }) {
 
   return (
     <main className="main-content">
-      <div className="stats-grid">
+      {showObjectives && (
+        <div className="modal-overlay" onClick={onCloseObjectives}>
+          <div className="modal-content" onClick={e => e.stopPropagation()}>
+            <button className="modal-close" onClick={onCloseObjectives}>×</button>
+            <ObjectivesTracker 
+              token={token} 
+              apiUrl={apiUrl} 
+              contacts={contacts}
+              isAdmin={user?.isAdmin}
+              onUpdate={fetchObjectives}
+            />
+          </div>
+        </div>
+      )}
+
+      <div className="stats-grid stats-grid-7">
         <div className="stat-card">
           <div className="stat-value">{stats.total_contacts}</div>
           <div className="stat-label">Total QSOs</div>
@@ -256,6 +309,18 @@ function Dashboard({ token, user, socket, apiUrl }) {
         <div className="stat-card">
           <div className="stat-value">{stats.modes_used}</div>
           <div className="stat-label">Modes</div>
+        </div>
+        <div className="stat-card">
+          <div className="stat-value">{scoreData.qsoPoints}</div>
+          <div className="stat-label">QSO Points</div>
+        </div>
+        <div className="stat-card">
+          <div className="stat-value">x{scoreData.multiplier}</div>
+          <div className="stat-label">Multiplier</div>
+        </div>
+        <div className="stat-card stat-card-highlight">
+          <div className="stat-value">{scoreData.totalScore.toLocaleString()}</div>
+          <div className="stat-label">Total Score</div>
         </div>
       </div>
 
@@ -371,13 +436,6 @@ function Dashboard({ token, user, socket, apiUrl }) {
           <BarChart data={chartData.operators} title="Top Operators" color="#fb923c" />
         </div>
       </div>
-
-      <ObjectivesTracker 
-        token={token} 
-        apiUrl={apiUrl} 
-        contacts={contacts}
-        isAdmin={user?.isAdmin}
-      />
 
       <div className="card">
         <h2 className="card-title">Recent Contacts</h2>

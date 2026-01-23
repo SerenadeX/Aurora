@@ -4,7 +4,7 @@ import Login from './components/Login';
 import Dashboard from './components/Dashboard';
 import Admin from './components/Admin';
 
-const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:3001';
+const API_URL = process.env.REACT_APP_API_URL || `http://${window.location.hostname}:3001`;
 
 function App() {
   const [token, setToken] = useState(localStorage.getItem('aurora_token'));
@@ -14,6 +14,7 @@ function App() {
   });
   const [socket, setSocket] = useState(null);
   const [view, setView] = useState('dashboard');
+  const [showObjectives, setShowObjectives] = useState(false);
 
   useEffect(() => {
     if (token) {
@@ -74,6 +75,12 @@ function App() {
               </button>
             </div>
           )}
+          <button 
+            className="btn btn-secondary btn-small"
+            onClick={() => setShowObjectives(true)}
+          >
+            Objectives
+          </button>
           <span className="callsign-badge">{user.callsign}</span>
           <button className="btn btn-secondary btn-small" onClick={handleLogout}>
             Logout
@@ -82,7 +89,14 @@ function App() {
       </header>
 
       {view === 'dashboard' ? (
-        <Dashboard token={token} user={user} socket={socket} apiUrl={API_URL} />
+        <Dashboard 
+          token={token} 
+          user={user} 
+          socket={socket} 
+          apiUrl={API_URL}
+          showObjectives={showObjectives}
+          onCloseObjectives={() => setShowObjectives(false)}
+        />
       ) : (
         <Admin token={token} apiUrl={API_URL} />
       )}
