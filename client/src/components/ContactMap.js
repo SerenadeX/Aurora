@@ -69,13 +69,59 @@ function SectionLabels({ sectionCounts, sectionCenters, colorAssignments }) {
   return null;
 }
 
-function ContactMarkers({ markers }) {
+function ContactMarkers({ markers, clubQth }) {
   const map = useMap();
   const markersRef = useRef([]);
+  const linesRef = useRef([]);
+  const clubMarkerRef = useRef(null);
   
   useEffect(() => {
     markersRef.current.forEach(m => m.remove());
     markersRef.current = [];
+    linesRef.current.forEach(l => l.remove());
+    linesRef.current = [];
+    if (clubMarkerRef.current) {
+      clubMarkerRef.current.remove();
+      clubMarkerRef.current = null;
+    }
+    
+    if (clubQth && clubQth.lat && clubQth.lon) {
+      const clubIcon = L.divIcon({
+        className: 'club-marker',
+        html: `<div style="
+          width: 16px;
+          height: 16px;
+          background: #22c55e;
+          border: 3px solid white;
+          border-radius: 50%;
+          box-shadow: 0 2px 8px rgba(0,0,0,0.5);
+        "></div>`,
+        iconSize: [16, 16],
+        iconAnchor: [8, 8]
+      });
+      
+      const clubMarker = L.marker([clubQth.lat, clubQth.lon], { icon: clubIcon, zIndexOffset: 1000 });
+      clubMarker.bindTooltip(
+        `<strong>${clubQth.callsign || 'Club QTH'}</strong>${clubQth.grid ? `<br/>Grid: ${clubQth.grid}` : ''}`,
+        { direction: 'top', offset: [0, -10] }
+      );
+      clubMarker.addTo(map);
+      clubMarkerRef.current = clubMarker;
+      
+      markers.forEach(m => {
+        const line = L.polyline(
+          [[clubQth.lat, clubQth.lon], [m.lat, m.lon]],
+          { 
+            color: '#22c55e', 
+            weight: 1.5, 
+            opacity: 0.5,
+            dashArray: '4, 4'
+          }
+        );
+        line.addTo(map);
+        linesRef.current.push(line);
+      });
+    }
     
     markers.forEach(m => {
       const icon = L.divIcon({
@@ -104,13 +150,19 @@ function ContactMarkers({ markers }) {
     return () => {
       markersRef.current.forEach(m => m.remove());
       markersRef.current = [];
+      linesRef.current.forEach(l => l.remove());
+      linesRef.current = [];
+      if (clubMarkerRef.current) {
+        clubMarkerRef.current.remove();
+        clubMarkerRef.current = null;
+      }
     };
-  }, [map, markers]);
+  }, [map, markers, clubQth]);
   
   return null;
 }
 
-function ContactMap({ sectionCounts, contactMarkers = [] }) {
+function ContactMap({ sectionCounts, contactMarkers = [], clubQth = null }) {
   const [countyData, setCountyData] = useState(null);
   const [stateData, setStateData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -349,7 +401,7 @@ function ContactMap({ sectionCounts, contactMarkers = [] }) {
             sectionCenters={sectionCenters}
             colorAssignments={colorAssignments}
           />
-          <ContactMarkers markers={contactMarkers} />
+          <ContactMarkers markers={contactMarkers} clubQth={clubQth} />
         </>
       )}
       {loading && (

@@ -2,9 +2,32 @@ import React, { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
 import ContactMap from './ContactMap';
 
+function gridToLatLon(grid) {
+  if (!grid || grid.length < 4) return null;
+  grid = grid.toUpperCase();
+  
+  const lon = (grid.charCodeAt(0) - 65) * 20 - 180;
+  const lat = (grid.charCodeAt(1) - 65) * 10 - 90;
+  const lonSub = parseInt(grid[2]) * 2;
+  const latSub = parseInt(grid[3]);
+  
+  let finalLon = lon + lonSub + 1;
+  let finalLat = lat + latSub + 0.5;
+  
+  if (grid.length >= 6) {
+    const lonSubSub = (grid.charCodeAt(4) - 65) * (2 / 24);
+    const latSubSub = (grid.charCodeAt(5) - 65) * (1 / 24);
+    finalLon = lon + lonSub + lonSubSub + (1 / 24);
+    finalLat = lat + latSub + latSubSub + (0.5 / 24);
+  }
+  
+  return { lat: finalLat, lon: finalLon };
+}
+
 function MapView({ token, socket, apiUrl }) {
   const [contacts, setContacts] = useState([]);
   const [sectionCounts, setSectionCounts] = useState({});
+  const [settings, setSettings] = useState({ club_grid: '', club_callsign: '' });
 
   const fetchContacts = useCallback(async () => {
     try {
@@ -28,10 +51,22 @@ function MapView({ token, socket, apiUrl }) {
     }
   }, [apiUrl, token]);
 
+  const fetchSettings = useCallback(async () => {
+    try {
+      const response = await axios.get(`${apiUrl}/api/settings`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      setSettings(response.data);
+    } catch (err) {
+      console.error('Error fetching settings:', err);
+    }
+  }, [apiUrl, token]);
+
   useEffect(() => {
     fetchContacts();
     fetchSectionCounts();
-  }, [fetchContacts, fetchSectionCounts]);
+    fetchSettings();
+  }, [fetchContacts, fetchSectionCounts, fetchSettings]);
 
   useEffect(() => {
     if (socket) {
@@ -86,7 +121,15 @@ function MapView({ token, socket, apiUrl }) {
   return (
     <div className="map-view">
       <div className="map-fullscreen">
-        <ContactMap sectionCounts={sectionCounts} contactMarkers={contactMarkers} />
+        <ContactMap 
+          sectionCounts={sectionCounts} 
+          contactMarkers={contactMarkers}
+          clubQth={settings.club_grid ? {
+            ...gridToLatLon(settings.club_grid),
+            grid: settings.club_grid,
+            callsign: settings.club_callsign
+          } : null}
+        />
       </div>
       
       <div className="map-overlay">

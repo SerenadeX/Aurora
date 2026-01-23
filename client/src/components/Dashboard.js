@@ -17,6 +17,28 @@ const BANDS = [
   { label: '70cm', freq: 446.000, min: 420.0, max: 450.0 },
 ];
 
+function gridToLatLon(grid) {
+  if (!grid || grid.length < 4) return null;
+  grid = grid.toUpperCase();
+  
+  const lon = (grid.charCodeAt(0) - 65) * 20 - 180;
+  const lat = (grid.charCodeAt(1) - 65) * 10 - 90;
+  const lonSub = parseInt(grid[2]) * 2;
+  const latSub = parseInt(grid[3]);
+  
+  let finalLon = lon + lonSub + 1;
+  let finalLat = lat + latSub + 0.5;
+  
+  if (grid.length >= 6) {
+    const lonSubSub = (grid.charCodeAt(4) - 65) * (2 / 24);
+    const latSubSub = (grid.charCodeAt(5) - 65) * (1 / 24);
+    finalLon = lon + lonSub + lonSubSub + (1 / 24);
+    finalLat = lat + latSub + latSubSub + (0.5 / 24);
+  }
+  
+  return { lat: finalLat, lon: finalLon };
+}
+
 function getBandFromFreq(freq) {
   const f = parseFloat(freq);
   for (const band of BANDS) {
@@ -507,7 +529,15 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
       <div className="card">
         <h2 className="card-title">Contact Map</h2>
         <div className="map-container">
-          <ContactMap sectionCounts={sectionCounts} contactMarkers={contactMarkers} />
+          <ContactMap 
+            sectionCounts={sectionCounts} 
+            contactMarkers={contactMarkers}
+            clubQth={settings.club_grid ? {
+              ...gridToLatLon(settings.club_grid),
+              grid: settings.club_grid,
+              callsign: settings.club_callsign
+            } : null}
+          />
         </div>
       </div>
 
