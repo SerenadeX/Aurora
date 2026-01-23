@@ -74,8 +74,15 @@ function ContactMarkers({ markers, clubQth }) {
   const markersRef = useRef([]);
   const linesRef = useRef([]);
   const clubMarkerRef = useRef(null);
+  const paneCreated = useRef(false);
   
   useEffect(() => {
+    if (!paneCreated.current) {
+      map.createPane('linesPane');
+      map.getPane('linesPane').style.zIndex = 650;
+      paneCreated.current = true;
+    }
+    
     markersRef.current.forEach(m => m.remove());
     markersRef.current = [];
     linesRef.current.forEach(l => l.remove());
@@ -114,11 +121,11 @@ function ContactMarkers({ markers, clubQth }) {
           { 
             color: '#ffffff', 
             weight: 3, 
-            opacity: 0.4
+            opacity: 0.4,
+            pane: 'linesPane'
           }
         );
         line.addTo(map);
-        line.bringToFront();
         linesRef.current.push(line);
       });
     }

@@ -18,34 +18,44 @@ function App() {
   const [showObjectives, setShowObjectives] = useState(false);
 
   useEffect(() => {
-    if (token) {
-      const newSocket = io(API_URL, {
-        auth: { token },
-        transports: ['websocket', 'polling'],
-        reconnection: true,
-        reconnectionAttempts: 5,
-        reconnectionDelay: 1000,
-        timeout: 20000
-      });
-      
-      newSocket.on('connect', () => {
+    if (!token) return;
+    
+    let isMounted = true;
+    const newSocket = io(API_URL, {
+      auth: { token },
+      transports: ['polling', 'websocket'],
+      reconnection: true,
+      reconnectionAttempts: 10,
+      reconnectionDelay: 1000,
+      timeout: 20000
+    });
+    
+    newSocket.on('connect', () => {
+      if (isMounted) {
         console.log('Socket connected:', newSocket.id);
-      });
-      
-      newSocket.on('disconnect', (reason) => {
+      }
+    });
+    
+    newSocket.on('disconnect', (reason) => {
+      if (isMounted) {
         console.log('Socket disconnected:', reason);
-      });
-      
-      newSocket.on('connect_error', (err) => {
+      }
+    });
+    
+    newSocket.on('connect_error', (err) => {
+      if (isMounted) {
         console.log('Socket connection error:', err.message);
-      });
-      
+      }
+    });
+    
+    if (isMounted) {
       setSocket(newSocket);
-
-      return () => {
-        newSocket.close();
-      };
     }
+
+    return () => {
+      isMounted = false;
+      newSocket.close();
+    };
   }, [token]);
 
   const handleLogin = useCallback((authData) => {
