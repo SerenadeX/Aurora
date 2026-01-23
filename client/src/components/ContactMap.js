@@ -303,44 +303,55 @@ function ContactMap({ sectionCounts, contactMarkers = [], clubQth = null }) {
       '54': 'West Virginia', '55': 'Wisconsin', '56': 'Wyoming', '72': 'Puerto Rico'
     };
     
+    const sectionCounties = {};
     const sectionBounds = {};
     
-    const features = countyData.features
-      .filter(feature => {
-        const fips = feature.id || feature.properties.GEOID;
-        if (!fips) return false;
-        const stateFips = fips.substring(0, 2);
-        const stateName = FIPS_TO_STATE[stateFips];
-        return SPLIT_STATES.includes(stateName);
-      })
-      .map(feature => {
-        const fips = feature.id || feature.properties.GEOID;
-        const stateFips = fips.substring(0, 2);
-        const stateName = FIPS_TO_STATE[stateFips];
-        const countyName = feature.properties.NAME || feature.properties.name || '';
-        
-        const section = getCountySection(stateName, countyName);
-        
-        if (section) {
-          if (!sectionBounds[section]) {
-            sectionBounds[section] = { lats: [], lngs: [] };
-          }
-          try {
-            const bounds = L.geoJSON(feature).getBounds();
-            sectionBounds[section].lats.push(bounds.getCenter().lat);
-            sectionBounds[section].lngs.push(bounds.getCenter().lng);
-          } catch (e) {}
+    countyData.features.forEach(feature => {
+      const fips = feature.id || feature.properties.GEOID;
+      if (!fips) return;
+      const stateFips = fips.substring(0, 2);
+      const stateName = FIPS_TO_STATE[stateFips];
+      if (!SPLIT_STATES.includes(stateName)) return;
+      
+      const countyName = feature.properties.NAME || feature.properties.name || '';
+      const section = getCountySection(stateName, countyName);
+      
+      if (section) {
+        if (!sectionCounties[section]) {
+          sectionCounties[section] = [];
+          sectionBounds[section] = { lats: [], lngs: [] };
         }
-        
-        return {
-          ...feature,
-          properties: {
-            ...feature.properties,
-            stateName,
-            section
-          }
-        };
+        sectionCounties[section].push(feature);
+        try {
+          const bounds = L.geoJSON(feature).getBounds();
+          sectionBounds[section].lats.push(bounds.getCenter().lat);
+          sectionBounds[section].lngs.push(bounds.getCenter().lng);
+        } catch (e) {}
+      }
+    });
+    
+    const features = Object.entries(sectionCounties).map(([section, counties]) => {
+      const allCoords = [];
+      counties.forEach(county => {
+        if (county.geometry.type === 'Polygon') {
+          allCoords.push(county.geometry.coordinates);
+        } else if (county.geometry.type === 'MultiPolygon') {
+          county.geometry.coordinates.forEach(poly => allCoords.push(poly));
+        }
       });
+      
+      return {
+        type: 'Feature',
+        properties: {
+          section,
+          name: ARRL_SECTIONS[section]?.name || section
+        },
+        geometry: {
+          type: 'MultiPolygon',
+          coordinates: allCoords
+        }
+      };
+    });
     
     const centers = {};
     Object.entries(sectionBounds).forEach(([section, bounds]) => {
@@ -381,16 +392,16 @@ function ContactMap({ sectionCounts, contactMarkers = [], clubQth = null }) {
     };
   };
 
-  const styleCounty = (feature) => {
+  const styleSection = (feature) => {
     const { section } = feature.properties;
     const isWorked = section && sectionCounts[section] > 0;
     const color = isWorked ? SECTION_COLORS[colorAssignments[section] % SECTION_COLORS.length] : null;
     
     return {
       fillColor: isWorked ? color : 'transparent',
-      weight: isWorked ? 1 : 0.5,
+      weight: isWorked ? 2 : 1,
       opacity: 1,
-      color: isWorked ? color : 'rgba(148, 163, 184, 0.2)',
+      color: isWorked ? color : 'rgba(148, 163, 184, 0.3)',
       fillOpacity: isWorked ? 0.5 : 0
     };
   };
@@ -409,14 +420,12 @@ function ContactMap({ sectionCounts, contactMarkers = [], clubQth = null }) {
     );
   };
 
-  const onEachCounty = (feature, layer) => {
-    const { section, stateName } = feature.properties;
-    const countyName = feature.properties.NAME || feature.properties.name;
-    const sectionInfo = section ? ARRL_SECTIONS[section] : null;
+  const onEachSection = (feature, layer) => {
+    const { section, name } = feature.properties;
     const count = section ? (sectionCounts[section] || 0) : 0;
     
     layer.bindTooltip(
-      `<strong>${section || '?'}</strong> - ${sectionInfo?.name || 'Unknown'}<br/>${countyName}, ${stateName}<br/>Contacts: ${count}`,
+      `<strong>${section || '?'}</strong> - ${name}<br/>Contacts: ${count}`,
       { sticky: true }
     );
   };
@@ -444,10 +453,10 @@ function ContactMap({ sectionCounts, contactMarkers = [], clubQth = null }) {
       )}
       {processedCountyData && (
         <GeoJSON 
-          key="counties"
+          key="sections"
           data={processedCountyData} 
-          style={styleCounty}
-          onEachFeature={onEachCounty}
+          style={styleSection}
+          onEachFeature={onEachSection}
         />
       )}
       {!loading && (
