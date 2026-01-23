@@ -3,7 +3,7 @@ import { MapContainer, TileLayer, GeoJSON, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import dissolve from '@turf/dissolve';
 import { featureCollection } from '@turf/helpers';
-import ARRL_SECTIONS, { getCountySection, getStateSection, SPLIT_STATES } from '../data/arrlSections';
+import ARRL_SECTIONS, { getCountySection, getStateSection, getCanadaSection, SPLIT_STATES } from '../data/arrlSections';
 
 const SECTION_COLORS = [
   '#5eadb8', '#6ba88f', '#8a7ab3', '#b8855e', 
@@ -50,7 +50,7 @@ function SectionLabels({ sectionCounts, sectionCenters, colorAssignments, sectio
         const sectionHeight = Math.abs(bounds.maxLat - bounds.minLat);
         const sectionArea = sectionWidth * sectionHeight;
         
-        if (sectionArea / mapArea < 0.05) return;
+        if (sectionArea / mapArea < 0.01) return;
       }
       
       const center = sectionCenters[section];
@@ -286,16 +286,23 @@ function ContactMap({ sectionCounts, contactMarkers = [], clubQth = null }) {
   useEffect(() => {
     const loadData = async () => {
       try {
-        const [countyRes, stateRes] = await Promise.all([
+        const [countyRes, stateRes, canadaRes] = await Promise.all([
           fetch('https://raw.githubusercontent.com/plotly/datasets/master/geojson-counties-fips.json'),
-          fetch('https://raw.githubusercontent.com/PublicaMundi/MappingAPI/master/data/geojson/us-states.json')
+          fetch('https://raw.githubusercontent.com/PublicaMundi/MappingAPI/master/data/geojson/us-states.json'),
+          fetch('https://raw.githubusercontent.com/codeforamerica/click_that_hood/master/public/data/canada.geojson')
         ]);
         
         const counties = await countyRes.json();
         const states = await stateRes.json();
+        const canada = await canadaRes.json();
+        
+        const combinedStates = {
+          type: 'FeatureCollection',
+          features: [...states.features, ...canada.features]
+        };
         
         setCountyData(counties);
-        setStateData(states);
+        setStateData(combinedStates);
         setLoading(false);
       } catch (err) {
         console.error('Failed to load GeoJSON:', err);
@@ -317,9 +324,13 @@ function ContactMap({ sectionCounts, contactMarkers = [], clubQth = null }) {
     const bounds = {};
     
     const features = stateData.features.map(feature => {
-        const stateName = feature.properties.name;
-        const isSplitState = SPLIT_STATES.includes(stateName);
-        const section = isSplitState ? null : getStateSection(stateName);
+        const name = feature.properties.name;
+        const isSplitState = SPLIT_STATES.includes(name);
+        
+        let section = null;
+        if (!isSplitState) {
+          section = getStateSection(name) || getCanadaSection(name);
+        }
         
         if (section) {
           const geoBounds = L.geoJSON(feature).getBounds();
