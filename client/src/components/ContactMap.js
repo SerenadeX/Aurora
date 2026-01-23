@@ -308,6 +308,7 @@ function ContactMap({ sectionCounts, contactMarkers = [], clubQth = null }) {
     const sectionCounties = {};
     const sectionBounds = {};
     
+    const unmatchedCounties = [];
     countyData.features.forEach(feature => {
       const fips = feature.id || feature.properties.GEOID;
       if (!fips) return;
@@ -329,8 +330,14 @@ function ContactMap({ sectionCounts, contactMarkers = [], clubQth = null }) {
           sectionBounds[section].lats.push(bounds.getCenter().lat);
           sectionBounds[section].lngs.push(bounds.getCenter().lng);
         } catch (e) {}
+      } else {
+        unmatchedCounties.push({ state: stateName, county: countyName });
       }
     });
+    
+    if (unmatchedCounties.length > 0) {
+      console.warn('Unmatched counties:', unmatchedCounties);
+    }
     
     const features = Object.entries(sectionCounties).map(([section, counties]) => {
       try {
@@ -423,7 +430,10 @@ function ContactMap({ sectionCounts, contactMarkers = [], clubQth = null }) {
 
   const onEachState = (feature, layer) => {
     const { section, isSplitState } = feature.properties;
-    if (isSplitState) return;
+    if (isSplitState) {
+      layer.options.interactive = false;
+      return;
+    }
     
     const sectionInfo = section ? ARRL_SECTIONS[section] : null;
     const sectionName = sectionInfo?.name || feature.properties.name;
@@ -472,6 +482,7 @@ function ContactMap({ sectionCounts, contactMarkers = [], clubQth = null }) {
           data={processedCountyData} 
           style={styleSection}
           onEachFeature={onEachSection}
+          pane="overlayPane"
         />
       )}
       {!loading && (
