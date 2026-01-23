@@ -132,6 +132,64 @@ app.post('/api/contacts', authenticateToken, async (req, res) => {
   }
 });
 
+app.put('/api/contacts/:id', authenticateToken, async (req, res) => {
+  const { id } = req.params;
+  const { contactCallsign, frequency, mode, class: qsoClass, section } = req.body;
+  
+  if (!contactCallsign || !frequency || !mode || !qsoClass || !section) {
+    return res.status(400).json({ error: 'Missing required fields' });
+  }
+  
+  try {
+    const result = await pool.query(
+      `UPDATE contacts 
+       SET contact_callsign = $1, frequency = $2, mode = $3, class = $4, section = $5
+       WHERE id = $6
+       RETURNING *`,
+      [
+        contactCallsign.toUpperCase(),
+        frequency,
+        mode.toUpperCase(),
+        qsoClass.toUpperCase(),
+        section.toUpperCase(),
+        id
+      ]
+    );
+    
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'Contact not found' });
+    }
+    
+    const contact = result.rows[0];
+    io.emit('contactUpdated', contact);
+    res.json(contact);
+  } catch (err) {
+    console.error('Error updating contact:', err);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+app.delete('/api/contacts/:id', authenticateToken, async (req, res) => {
+  const { id } = req.params;
+  
+  try {
+    const result = await pool.query(
+      'DELETE FROM contacts WHERE id = $1 RETURNING id',
+      [id]
+    );
+    
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'Contact not found' });
+    }
+    
+    io.emit('contactDeleted', { id: parseInt(id) });
+    res.json({ success: true });
+  } catch (err) {
+    console.error('Error creating contact:', err);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
 app.get('/api/callsign/:callsign', authenticateToken, async (req, res) => {
   const { callsign } = req.params;
   

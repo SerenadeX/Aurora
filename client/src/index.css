@@ -215,7 +215,6 @@ html {
   width: 100%;
   border-collapse: collapse;
   font-size: 0.875rem;
-  table-layout: fixed;
 }
 
 .contacts-table th,
@@ -223,27 +222,7 @@ html {
   padding: 0.75rem;
   text-align: left;
   border-bottom: 1px solid var(--border-color);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
-
-.contacts-table th:nth-child(1),
-.contacts-table td:nth-child(1) { width: 50px; }
-.contacts-table th:nth-child(2),
-.contacts-table td:nth-child(2) { width: 80px; }
-.contacts-table th:nth-child(3),
-.contacts-table td:nth-child(3) { width: 120px; min-width: 100px; }
-.contacts-table th:nth-child(4),
-.contacts-table td:nth-child(4) { width: 80px; }
-.contacts-table th:nth-child(5),
-.contacts-table td:nth-child(5) { width: 50px; }
-.contacts-table th:nth-child(6),
-.contacts-table td:nth-child(6) { width: 50px; }
-.contacts-table th:nth-child(7),
-.contacts-table td:nth-child(7) { width: 60px; }
-.contacts-table th:nth-child(8),
-.contacts-table td:nth-child(8) { width: 70px; }
 
 .contacts-table th {
   color: var(--text-secondary);
@@ -253,8 +232,48 @@ html {
   letter-spacing: 0.05em;
 }
 
-.contacts-table tr:hover {
+.contacts-table tbody tr:hover {
   background: rgba(56, 189, 248, 0.05);
+}
+
+.contacts-table .qth-cell {
+  max-width: 150px;
+}
+
+.contacts-table .qth-cell .grid-badge {
+  display: block;
+  margin-bottom: 0.125rem;
+}
+
+.contacts-table .qth-cell .qth-location {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.contacts-table .actions-cell {
+  white-space: nowrap;
+}
+
+.contacts-table .btn-icon {
+  background: transparent;
+  border: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+  padding: 0.25rem;
+  border-radius: 0.25rem;
+  transition: all 0.2s;
+}
+
+.contacts-table .btn-icon:hover {
+  color: var(--accent-primary);
+  background: rgba(56, 189, 248, 0.1);
+}
+
+.contacts-table .btn-icon.delete:hover {
+  color: var(--error);
+  background: rgba(248, 113, 113, 0.1);
 }
 
 .map-container {
@@ -830,21 +849,11 @@ input.invalid {
   
   .contacts-table th,
   .contacts-table td {
-    padding: 0.4rem 0.25rem;
+    padding: 0.5rem 0.35rem;
   }
 
-  .contacts-table th:nth-child(3),
-  .contacts-table td:nth-child(3) {
-    display: none;
-  }
-
-  .contacts-table th:nth-child(8),
-  .contacts-table td:nth-child(8) {
-    display: none;
-  }
-
-  .qth-cell {
-    max-width: 80px;
+  .table-scroll {
+    overflow-x: auto;
   }
 
   .grid-badge {

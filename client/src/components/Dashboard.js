@@ -135,6 +135,7 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
     class: '',
     section: ''
   });
+  const [editingContact, setEditingContact] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [lookupInfo, setLookupInfo] = useState(null);
@@ -203,8 +204,22 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
         fetchSectionCounts();
       });
 
+      socket.on('contactUpdated', (contact) => {
+        setContacts(prev => prev.map(c => c.id === contact.id ? contact : c));
+        fetchStats();
+        fetchSectionCounts();
+      });
+
+      socket.on('contactDeleted', ({ id }) => {
+        setContacts(prev => prev.filter(c => c.id !== id));
+        fetchStats();
+        fetchSectionCounts();
+      });
+
       return () => {
         socket.off('newContact');
+        socket.off('contactUpdated');
+        socket.off('contactDeleted');
       };
     }
   }, [socket, fetchStats, fetchSectionCounts]);
@@ -248,9 +263,16 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
     setSubmitting(true);
 
     try {
-      await axios.post(`${apiUrl}/api/contacts`, form, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
+      if (editingContact) {
+        await axios.put(`${apiUrl}/api/contacts/${editingContact.id}`, form, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        setEditingContact(null);
+      } else {
+        await axios.post(`${apiUrl}/api/contacts`, form, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+      }
       
       setForm({
         contactCallsign: '',
@@ -274,6 +296,41 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
       minute: '2-digit',
       hour12: false
     });
+  };
+
+  const handleEdit = (contact) => {
+    setEditingContact(contact);
+    setForm({
+      contactCallsign: contact.contact_callsign,
+      frequency: contact.frequency,
+      mode: contact.mode,
+      class: contact.class,
+      section: contact.section
+    });
+    callsignInputRef.current?.focus();
+  };
+
+  const handleCancelEdit = () => {
+    setEditingContact(null);
+    setForm({
+      contactCallsign: '',
+      frequency: form.frequency,
+      mode: form.mode,
+      class: '',
+      section: ''
+    });
+  };
+
+  const handleDelete = async (id) => {
+    if (!window.confirm('Delete this contact?')) return;
+    
+    try {
+      await axios.delete(`${apiUrl}/api/contacts/${id}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+    } catch (err) {
+      setError(err.response?.data?.error || 'Failed to delete contact');
+    }
   };
 
   return (
@@ -325,7 +382,16 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
       </div>
 
       <div className="card">
-        <h2 className="card-title">Log Contact</h2>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+          <h2 className="card-title" style={{ margin: 0 }}>
+            {editingContact ? `Edit Contact: ${editingContact.contact_callsign}` : 'Log Contact'}
+          </h2>
+          {editingContact && (
+            <button type="button" className="btn btn-secondary btn-small" onClick={handleCancelEdit}>
+              Cancel
+            </button>
+          )}
+        </div>
         <form onSubmit={handleSubmit}>
           <div className="form-grid">
             <div className="form-group">
@@ -393,7 +459,7 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
             
             <div className="form-group" style={{ justifyContent: 'flex-end' }}>
               <button type="submit" className="btn" disabled={submitting}>
-                {submitting ? 'Logging...' : 'Log QSO'}
+                {submitting ? (editingContact ? 'Saving...' : 'Logging...') : (editingContact ? 'Save Changes' : 'Log QSO')}
               </button>
             </div>
           </div>
@@ -451,6 +517,7 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
                 <th>Class</th>
                 <th>Section</th>
                 <th>Op</th>
+                <th></th>
               </tr>
             </thead>
             <tbody>
@@ -472,6 +539,22 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
                   <td>{contact.class}</td>
                   <td>{contact.section}</td>
                   <td>{contact.operator_callsign}</td>
+                  <td className="actions-cell">
+                    <button 
+                      className="btn-icon" 
+                      onClick={() => handleEdit(contact)}
+                      title="Edit"
+                    >
+                      ✎
+                    </button>
+                    <button 
+                      className="btn-icon delete" 
+                      onClick={() => handleDelete(contact.id)}
+                      title="Delete"
+                    >
+                      ✕
+                    </button>
+                  </td>
                 </tr>
               ))}
             </tbody>
