@@ -37,6 +37,8 @@ CREATE TABLE contacts (
     contact_grid VARCHAR(10),
     contact_lat DECIMAL(10, 7),
     contact_lon DECIMAL(10, 7),
+    contact_city VARCHAR(255),
+    contact_state VARCHAR(100),
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 

@@ -11,10 +11,15 @@ async function lookup(pool, callsign) {
   );
   
   if (cached.rows.length > 0) {
+    console.log(`Cache hit for ${callsign}`);
     return cached.rows[0];
   }
   
-  const lookupData = await fetchFromHamQTH(callsign);
+  let lookupData = await fetchFromHamQTH(callsign);
+  
+  if (!lookupData) {
+    lookupData = await fetchFromCallook(callsign);
+  }
   
   if (lookupData) {
     await pool.query(
@@ -116,6 +121,37 @@ async function fetchFromHamQTH(callsign) {
     };
   } catch (err) {
     console.error('HamQTH lookup error:', err.message);
+    return null;
+  }
+}
+
+async function fetchFromCallook(callsign) {
+  try {
+    const response = await axios.get(
+      `https://callook.info/${encodeURIComponent(callsign)}/json`,
+      { timeout: 5000 }
+    );
+    
+    const data = response.data;
+    
+    if (data.status !== 'VALID') {
+      console.log(`Callook: ${callsign} not found or invalid`);
+      return null;
+    }
+    
+    console.log(`Callook: Found ${callsign}`);
+    
+    return {
+      name: data.name || null,
+      grid: data.location?.gridsquare || null,
+      latitude: data.location?.latitude ? parseFloat(data.location.latitude) : null,
+      longitude: data.location?.longitude ? parseFloat(data.location.longitude) : null,
+      city: data.address?.line2?.split(',')[0]?.trim() || null,
+      state: data.address?.line2?.split(',')[1]?.trim()?.split(' ')[0] || null,
+      country: 'United States'
+    };
+  } catch (err) {
+    console.error('Callook lookup error:', err.message);
     return null;
   }
 }

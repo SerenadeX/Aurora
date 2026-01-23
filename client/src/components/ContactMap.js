@@ -69,7 +69,48 @@ function SectionLabels({ sectionCounts, sectionCenters, colorAssignments }) {
   return null;
 }
 
-function ContactMap({ sectionCounts }) {
+function ContactMarkers({ markers }) {
+  const map = useMap();
+  const markersRef = useRef([]);
+  
+  useEffect(() => {
+    markersRef.current.forEach(m => m.remove());
+    markersRef.current = [];
+    
+    markers.forEach(m => {
+      const icon = L.divIcon({
+        className: 'contact-marker',
+        html: `<div style="
+          width: 12px;
+          height: 12px;
+          background: #f472b6;
+          border: 2px solid white;
+          border-radius: 50%;
+          box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+        "></div>`,
+        iconSize: [12, 12],
+        iconAnchor: [6, 6]
+      });
+      
+      const marker = L.marker([m.lat, m.lon], { icon });
+      marker.bindTooltip(
+        `<strong>${m.callsign}</strong>${m.grid ? `<br/>Grid: ${m.grid}` : ''}${m.city && m.state ? `<br/>${m.city}, ${m.state}` : ''}`,
+        { direction: 'top', offset: [0, -8] }
+      );
+      marker.addTo(map);
+      markersRef.current.push(marker);
+    });
+    
+    return () => {
+      markersRef.current.forEach(m => m.remove());
+      markersRef.current = [];
+    };
+  }, [map, markers]);
+  
+  return null;
+}
+
+function ContactMap({ sectionCounts, contactMarkers = [] }) {
   const [countyData, setCountyData] = useState(null);
   const [stateData, setStateData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -302,11 +343,14 @@ function ContactMap({ sectionCounts }) {
         />
       )}
       {!loading && (
-        <SectionLabels 
-          sectionCounts={sectionCounts} 
-          sectionCenters={sectionCenters}
-          colorAssignments={colorAssignments}
-        />
+        <>
+          <SectionLabels 
+            sectionCounts={sectionCounts} 
+            sectionCenters={sectionCenters}
+            colorAssignments={colorAssignments}
+          />
+          <ContactMarkers markers={contactMarkers} />
+        </>
       )}
       {loading && (
         <div style={{

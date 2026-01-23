@@ -20,10 +20,15 @@
 
 body {
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
-  background: linear-gradient(135deg, var(--bg-primary) 0%, #1e3a5f 50%, #134e4a 100%);
+  background: linear-gradient(135deg, var(--bg-primary) 0%, #1e3a5f 50%, #134e4a 100%) !important;
+  background-attachment: fixed !important;
   color: var(--text-primary);
   min-height: 100vh;
   -webkit-font-smoothing: antialiased;
+}
+
+html {
+  background: var(--bg-primary);
 }
 
 .app-container {
@@ -375,6 +380,90 @@ body {
 .table-scroll {
   max-height: 300px;
   overflow-y: auto;
+}
+
+.charts-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1rem;
+}
+
+.chart-container {
+  min-height: 200px;
+}
+
+.chart-title {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--accent-primary);
+  margin-bottom: 1rem;
+}
+
+.chart-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.chart-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.chart-label {
+  width: 60px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.chart-bar-bg {
+  flex: 1;
+  height: 20px;
+  background: var(--bg-secondary);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.chart-bar-fill {
+  height: 100%;
+  border-radius: 4px;
+  transition: width 0.3s ease;
+}
+
+.chart-value {
+  width: 30px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.qth-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+
+.grid-badge {
+  font-family: monospace;
+  font-size: 0.7rem;
+  background: var(--accent-primary);
+  color: var(--bg-primary);
+  padding: 0.125rem 0.375rem;
+  border-radius: 0.25rem;
+  font-weight: 600;
+  display: inline-block;
+  width: fit-content;
+}
+
+.qth-location {
+  font-size: 0.7rem;
+  color: var(--text-secondary);
 }
 
 @media (max-width: 768px) {

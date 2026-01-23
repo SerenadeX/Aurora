@@ -104,8 +104,8 @@ app.post('/api/contacts', authenticateToken, async (req, res) => {
     
     const result = await pool.query(
       `INSERT INTO contacts 
-       (station_callsign, operator_callsign, contact_callsign, frequency, mode, class, section, contact_grid, contact_lat, contact_lon)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+       (station_callsign, operator_callsign, contact_callsign, frequency, mode, class, section, contact_grid, contact_lat, contact_lon, contact_city, contact_state)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
        RETURNING *`,
       [
         stationCallsign,
@@ -117,7 +117,9 @@ app.post('/api/contacts', authenticateToken, async (req, res) => {
         section.toUpperCase(),
         lookup?.grid_square || null,
         lookup?.latitude || null,
-        lookup?.longitude || null
+        lookup?.longitude || null,
+        lookup?.city || null,
+        lookup?.state || null
       ]
     );
     

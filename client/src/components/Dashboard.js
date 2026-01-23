@@ -1,25 +1,105 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import axios from 'axios';
 import ContactMap from './ContactMap';
 
 const MODES = ['SSB', 'CW', 'FM', 'AM', 'RTTY', 'FT8', 'FT4', 'PSK31', 'JS8'];
 const BANDS = [
-  { label: '160m', freq: 1.900 },
-  { label: '80m', freq: 3.900 },
-  { label: '40m', freq: 7.200 },
-  { label: '20m', freq: 14.250 },
-  { label: '15m', freq: 21.300 },
-  { label: '10m', freq: 28.400 },
-  { label: '6m', freq: 50.150 },
-  { label: '2m', freq: 146.520 },
-  { label: '70cm', freq: 446.000 },
+  { label: '160m', freq: 1.900, min: 1.8, max: 2.0 },
+  { label: '80m', freq: 3.900, min: 3.5, max: 4.0 },
+  { label: '40m', freq: 7.200, min: 7.0, max: 7.3 },
+  { label: '20m', freq: 14.250, min: 14.0, max: 14.35 },
+  { label: '15m', freq: 21.300, min: 21.0, max: 21.45 },
+  { label: '10m', freq: 28.400, min: 28.0, max: 29.7 },
+  { label: '6m', freq: 50.150, min: 50.0, max: 54.0 },
+  { label: '2m', freq: 146.520, min: 144.0, max: 148.0 },
+  { label: '70cm', freq: 446.000, min: 420.0, max: 450.0 },
 ];
+
+function getBandFromFreq(freq) {
+  const f = parseFloat(freq);
+  for (const band of BANDS) {
+    if (f >= band.min && f <= band.max) return band.label;
+  }
+  return 'Other';
+}
+
+function BarChart({ data, title, color = 'var(--accent-primary)' }) {
+  if (!data || data.length === 0) return null;
+  const maxValue = Math.max(...data.map(d => d.count));
+  
+  return (
+    <div className="chart-container">
+      <h3 className="chart-title">{title}</h3>
+      <div className="chart-bars">
+        {data.slice(0, 10).map((item, i) => (
+          <div key={item.label} className="chart-row">
+            <span className="chart-label">{item.label}</span>
+            <div className="chart-bar-bg">
+              <div 
+                className="chart-bar-fill"
+                style={{ 
+                  width: `${(item.count / maxValue) * 100}%`,
+                  background: `linear-gradient(90deg, ${color}, ${color}88)`
+                }}
+              />
+            </div>
+            <span className="chart-value">{item.count}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 function Dashboard({ token, user, socket, apiUrl }) {
   const [contacts, setContacts] = useState([]);
   const [stats, setStats] = useState({ total_contacts: 0, unique_callsigns: 0, unique_sections: 0, modes_used: 0 });
   const [sectionCounts, setSectionCounts] = useState({});
   const [newContactId, setNewContactId] = useState(null);
+  
+  const chartData = useMemo(() => {
+    if (!contacts.length) return { bands: [], sections: [], classes: [], operators: [], modes: [] };
+    
+    const bandCounts = {};
+    const sectionCountsLocal = {};
+    const classCounts = {};
+    const opCounts = {};
+    const modeCounts = {};
+    
+    contacts.forEach(c => {
+      const band = getBandFromFreq(c.frequency);
+      bandCounts[band] = (bandCounts[band] || 0) + 1;
+      sectionCountsLocal[c.section] = (sectionCountsLocal[c.section] || 0) + 1;
+      classCounts[c.class] = (classCounts[c.class] || 0) + 1;
+      opCounts[c.operator_callsign] = (opCounts[c.operator_callsign] || 0) + 1;
+      modeCounts[c.mode] = (modeCounts[c.mode] || 0) + 1;
+    });
+    
+    const toSorted = (obj) => Object.entries(obj)
+      .map(([label, count]) => ({ label, count }))
+      .sort((a, b) => b.count - a.count);
+    
+    return {
+      bands: toSorted(bandCounts),
+      sections: toSorted(sectionCountsLocal),
+      classes: toSorted(classCounts),
+      operators: toSorted(opCounts),
+      modes: toSorted(modeCounts)
+    };
+  }, [contacts]);
+  
+  const contactMarkers = useMemo(() => {
+    return contacts
+      .filter(c => c.contact_lat && c.contact_lon)
+      .map(c => ({
+        callsign: c.contact_callsign,
+        lat: parseFloat(c.contact_lat),
+        lon: parseFloat(c.contact_lon),
+        grid: c.contact_grid,
+        city: c.contact_city,
+        state: c.contact_state
+      }));
+  }, [contacts]);
   
   const [form, setForm] = useState({
     contactCallsign: '',
@@ -272,7 +352,22 @@ function Dashboard({ token, user, socket, apiUrl }) {
       <div className="card">
         <h2 className="card-title">Contact Map</h2>
         <div className="map-container">
-          <ContactMap sectionCounts={sectionCounts} />
+          <ContactMap sectionCounts={sectionCounts} contactMarkers={contactMarkers} />
+        </div>
+      </div>
+
+      <div className="charts-grid">
+        <div className="card">
+          <BarChart data={chartData.bands} title="Top Bands" color="#38bdf8" />
+        </div>
+        <div className="card">
+          <BarChart data={chartData.sections} title="Top Sections" color="#34d399" />
+        </div>
+        <div className="card">
+          <BarChart data={chartData.modes} title="Top Modes" color="#a78bfa" />
+        </div>
+        <div className="card">
+          <BarChart data={chartData.operators} title="Top Operators" color="#fb923c" />
         </div>
       </div>
 
@@ -284,6 +379,7 @@ function Dashboard({ token, user, socket, apiUrl }) {
               <tr>
                 <th>Time</th>
                 <th>Callsign</th>
+                <th>QTH</th>
                 <th>Freq</th>
                 <th>Mode</th>
                 <th>Class</th>
@@ -299,6 +395,12 @@ function Dashboard({ token, user, socket, apiUrl }) {
                 >
                   <td>{formatTime(contact.timestamp)}</td>
                   <td><strong>{contact.contact_callsign}</strong></td>
+                  <td className="qth-cell">
+                    {contact.contact_grid && <span className="grid-badge">{contact.contact_grid}</span>}
+                    {contact.contact_city && contact.contact_state && (
+                      <span className="qth-location">{contact.contact_city}, {contact.contact_state}</span>
+                    )}
+                  </td>
                   <td>{parseFloat(contact.frequency).toFixed(3)}</td>
                   <td>{contact.mode}</td>
                   <td>{contact.class}</td>
