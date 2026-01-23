@@ -4,7 +4,7 @@ import ContactMap from './ContactMap';
 import ObjectivesTracker from './ObjectivesTracker';
 import { WFD_OBJECTIVES, detectObjectives, calculateObjectiveMultiplier } from '../data/wfdObjectives';
 
-const MODES = ['SSB', 'CW', 'FM', 'AM', 'RTTY', 'FT8', 'FT4', 'PSK31', 'JS8'];
+const MODES = ['SSB', 'CW', 'FM', 'AM', 'RTTY', 'PSK31', 'OLIVIA', 'JS8', 'PACKET', 'SSTV'];
 const BANDS = [
   { label: '160m', freq: 1.900, min: 1.8, max: 2.0 },
   { label: '80m', freq: 3.900, min: 3.5, max: 4.0 },

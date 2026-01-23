@@ -3,6 +3,7 @@ import { io } from 'socket.io-client';
 import Login from './components/Login';
 import Dashboard from './components/Dashboard';
 import Admin from './components/Admin';
+import MapView from './components/MapView';
 
 const API_URL = process.env.REACT_APP_API_URL || `http://${window.location.hostname}:3001`;
 
@@ -19,8 +20,18 @@ function App() {
   useEffect(() => {
     if (token) {
       const newSocket = io(API_URL, {
-        auth: { token }
+        auth: { token },
+        transports: ['websocket', 'polling']
       });
+      
+      newSocket.on('connect', () => {
+        console.log('Socket connected');
+      });
+      
+      newSocket.on('connect_error', (err) => {
+        console.log('Socket connection error:', err.message);
+      });
+      
       setSocket(newSocket);
 
       return () => {
@@ -59,21 +70,25 @@ function App() {
       <header className="header">
         <div className="logo">Aurora</div>
         <div className="user-info">
+          <button
+            className={`header-btn ${view === 'dashboard' ? 'active' : ''}`}
+            onClick={() => setView('dashboard')}
+          >
+            Logger
+          </button>
+          <button
+            className={`header-btn ${view === 'map' ? 'active' : ''}`}
+            onClick={() => setView('map')}
+          >
+            Map
+          </button>
           {user.isAdmin && (
-            <>
-              <button
-                className={`header-btn ${view === 'dashboard' ? 'active' : ''}`}
-                onClick={() => setView('dashboard')}
-              >
-                Logger
-              </button>
-              <button
-                className={`header-btn ${view === 'admin' ? 'active' : ''}`}
-                onClick={() => setView('admin')}
-              >
-                Admin
-              </button>
-            </>
+            <button
+              className={`header-btn ${view === 'admin' ? 'active' : ''}`}
+              onClick={() => setView('admin')}
+            >
+              Admin
+            </button>
           )}
           <button 
             className="header-btn"
@@ -88,7 +103,7 @@ function App() {
         </div>
       </header>
 
-      {view === 'dashboard' ? (
+      {view === 'dashboard' && (
         <Dashboard 
           token={token} 
           user={user} 
@@ -97,7 +112,11 @@ function App() {
           showObjectives={showObjectives}
           onCloseObjectives={() => setShowObjectives(false)}
         />
-      ) : (
+      )}
+      {view === 'map' && (
+        <MapView token={token} socket={socket} apiUrl={API_URL} />
+      )}
+      {view === 'admin' && (
         <Admin token={token} apiUrl={API_URL} />
       )}
     </div>
