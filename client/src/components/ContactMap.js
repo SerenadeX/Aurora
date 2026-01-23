@@ -36,7 +36,13 @@ function SectionLabels({ sectionCounts, sectionCenters, colorAssignments, sectio
     const mapArea = mapWidth * mapHeight;
     
     Object.entries(sectionCounts).forEach(([section, count]) => {
-      if (count <= 0 || !sectionCenters[section]) return;
+      if (count <= 0) return;
+      
+      // DX label is handled separately in the corner
+      if (section === 'DX') return;
+      
+      // Skip sections without centers (they'll show in corner or not at all)
+      if (!sectionCenters[section]) return;
       
       const bounds = sectionBounds?.[section];
       if (bounds) {
@@ -44,7 +50,7 @@ function SectionLabels({ sectionCounts, sectionCenters, colorAssignments, sectio
         const sectionHeight = Math.abs(bounds.maxLat - bounds.minLat);
         const sectionArea = sectionWidth * sectionHeight;
         
-        if (sectionArea / mapArea < 0.1) return;
+        if (sectionArea / mapArea < 0.05) return;
       }
       
       const center = sectionCenters[section];
@@ -99,6 +105,33 @@ function SectionLabels({ sectionCounts, sectionCenters, colorAssignments, sectio
   }, [map, updateLabels]);
   
   return null;
+}
+
+function DXLabel({ dxCount }) {
+  if (!dxCount || dxCount <= 0) return null;
+  
+  const color = '#f59e0b';
+  
+  return (
+    <div style={{
+      position: 'absolute',
+      bottom: '20px',
+      right: '20px',
+      background: 'rgba(15, 23, 42, 0.95)',
+      color: color,
+      padding: '8px 12px',
+      borderRadius: '8px',
+      fontWeight: 'bold',
+      fontSize: '14px',
+      textAlign: 'center',
+      border: `2px solid ${color}`,
+      boxShadow: '0 2px 8px rgba(0,0,0,0.5)',
+      zIndex: 1000
+    }}>
+      <div style={{ fontSize: '12px', opacity: 0.9 }}>DX</div>
+      <div style={{ fontSize: '20px' }}>{dxCount}</div>
+    </div>
+  );
 }
 
 function MapAutoZoom({ markers, clubQth }) {
@@ -565,6 +598,7 @@ function ContactMap({ sectionCounts, contactMarkers = [], clubQth = null }) {
           <MapAutoZoom markers={contactMarkers} clubQth={clubQth} />
         </>
       )}
+      <DXLabel dxCount={sectionCounts['DX'] || 0} />
       {loading && (
         <div style={{
           position: 'absolute',

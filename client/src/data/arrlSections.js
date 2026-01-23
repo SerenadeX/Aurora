@@ -221,6 +221,9 @@ const ARRL_SECTIONS = {
   
   "PAC": { name: "Pacific", type: "territory", states: ["Guam", "American Samoa", "Northern Mariana Islands"] },
   
+  "MX": { name: "Mexico", type: "country", country: "Mexico" },
+  "DX": { name: "DX", type: "dx" },
+  
   "MAR": { name: "Maritime", type: "canada", provinces: ["New Brunswick", "Newfoundland and Labrador", "Nova Scotia", "Prince Edward Island"] },
   "QC": { name: "Quebec", type: "canada", provinces: ["Quebec"] },
   "ON": { name: "Ontario", type: "canada", provinces: ["Ontario"] },
