@@ -34,9 +34,6 @@ services:
     depends_on:
       db:
         condition: service_healthy
-    volumes:
-      - ./api:/app
-      - /app/node_modules
 
   client:
     build: ./client
@@ -45,11 +42,6 @@ services:
       - "30016:3000"
     depends_on:
       - api
-    volumes:
-      - ./client:/app
-      - /app/node_modules
-    environment:
-      - WATCHPACK_POLLING=true
 
 volumes:
   postgres_data:
