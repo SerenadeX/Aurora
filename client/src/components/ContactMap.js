@@ -50,7 +50,7 @@ function SectionLabels({ sectionCounts, sectionCenters, colorAssignments, sectio
         const sectionHeight = Math.abs(bounds.maxLat - bounds.minLat);
         const sectionArea = sectionWidth * sectionHeight;
         
-        if (sectionArea / mapArea < 0.01) return;
+        if (sectionArea / mapArea < 0.005) return;
       }
       
       const center = sectionCenters[section];
