@@ -76,6 +76,38 @@ function SectionLabels({ sectionCounts, sectionCenters, colorAssignments }) {
   return null;
 }
 
+function MapAutoZoom({ markers, clubQth }) {
+  const map = useMap();
+  const hasZoomed = useRef(false);
+  
+  useEffect(() => {
+    if (hasZoomed.current) return;
+    if (!clubQth?.lat || markers.length === 0) return;
+    
+    const clubWeight = 0.5;
+    const contactWeight = 0.5 / markers.length;
+    
+    let weightedLat = clubQth.lat * clubWeight;
+    let weightedLon = clubQth.lon * clubWeight;
+    
+    markers.forEach(m => {
+      weightedLat += m.lat * contactWeight;
+      weightedLon += m.lon * contactWeight;
+    });
+    
+    const allPoints = [[clubQth.lat, clubQth.lon], ...markers.map(m => [m.lat, m.lon])];
+    const bounds = L.latLngBounds(allPoints);
+    
+    map.flyTo([weightedLat, weightedLon], map.getBoundsZoom(bounds.pad(0.1)), {
+      duration: 1.5
+    });
+    
+    hasZoomed.current = true;
+  }, [map, markers, clubQth]);
+  
+  return null;
+}
+
 function ContactMarkers({ markers, clubQth }) {
   const map = useMap();
   const markersRef = useRef([]);
@@ -418,6 +450,7 @@ function ContactMap({ sectionCounts, contactMarkers = [], clubQth = null }) {
             colorAssignments={colorAssignments}
           />
           <ContactMarkers markers={contactMarkers} clubQth={clubQth} />
+          <MapAutoZoom markers={contactMarkers} clubQth={clubQth} />
         </>
       )}
       {loading && (
