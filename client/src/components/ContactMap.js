@@ -22,8 +22,15 @@ function assignColorsToSections(workedSections) {
 function SectionLabels({ sectionCounts, sectionCenters, colorAssignments }) {
   const map = useMap();
   const markersRef = useRef([]);
+  const paneCreated = useRef(false);
   
   useEffect(() => {
+    if (!paneCreated.current) {
+      map.createPane('labelsPane');
+      map.getPane('labelsPane').style.zIndex = 610;
+      paneCreated.current = true;
+    }
+    
     markersRef.current.forEach(m => m.remove());
     markersRef.current = [];
     
@@ -55,7 +62,7 @@ function SectionLabels({ sectionCounts, sectionCenters, colorAssignments }) {
         iconAnchor: [30, 25]
       });
       
-      const marker = L.marker(center, { icon, interactive: false });
+      const marker = L.marker(center, { icon, interactive: false, pane: 'labelsPane' });
       marker.addTo(map);
       markersRef.current.push(marker);
     });
@@ -79,7 +86,7 @@ function ContactMarkers({ markers, clubQth }) {
   useEffect(() => {
     if (!paneCreated.current) {
       map.createPane('linesPane');
-      map.getPane('linesPane').style.zIndex = 625;
+      map.getPane('linesPane').style.zIndex = 620;
       paneCreated.current = true;
     }
     
