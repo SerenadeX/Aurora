@@ -3,7 +3,7 @@ import { MapContainer, TileLayer, GeoJSON, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import dissolve from '@turf/dissolve';
 import { featureCollection } from '@turf/helpers';
-import ARRL_SECTIONS, { getCountySection, getStateSection, getCanadaSection, SPLIT_STATES } from '../data/arrlSections';
+import ARRL_SECTIONS, { getCountySection, getStateSection, getCanadaSection, getCountrySection, SPLIT_STATES } from '../data/arrlSections';
 
 const SECTION_COLORS = [
   '#5eadb8', '#6ba88f', '#8a7ab3', '#b8855e', 
@@ -286,19 +286,32 @@ function ContactMap({ sectionCounts, contactMarkers = [], clubQth = null }) {
   useEffect(() => {
     const loadData = async () => {
       try {
-        const [countyRes, stateRes, canadaRes] = await Promise.all([
+        const [countyRes, stateRes, canadaRes, mexicoRes] = await Promise.all([
           fetch('https://raw.githubusercontent.com/plotly/datasets/master/geojson-counties-fips.json'),
           fetch('https://raw.githubusercontent.com/PublicaMundi/MappingAPI/master/data/geojson/us-states.json'),
-          fetch('https://raw.githubusercontent.com/codeforamerica/click_that_hood/master/public/data/canada.geojson')
+          fetch('https://raw.githubusercontent.com/codeforamerica/click_that_hood/master/public/data/canada.geojson'),
+          fetch('https://raw.githubusercontent.com/codeforamerica/click_that_hood/master/public/data/mexico.geojson')
         ]);
         
         const counties = await countyRes.json();
         const states = await stateRes.json();
         const canada = await canadaRes.json();
+        const mexico = await mexicoRes.json();
+        
+        const mexicoFeature = {
+          type: 'Feature',
+          properties: { name: 'Mexico' },
+          geometry: {
+            type: 'MultiPolygon',
+            coordinates: mexico.features.map(f => 
+              f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates
+            ).flat()
+          }
+        };
         
         const combinedStates = {
           type: 'FeatureCollection',
-          features: [...states.features, ...canada.features]
+          features: [...states.features, ...canada.features, mexicoFeature]
         };
         
         setCountyData(counties);
@@ -329,7 +342,7 @@ function ContactMap({ sectionCounts, contactMarkers = [], clubQth = null }) {
         
         let section = null;
         if (!isSplitState) {
-          section = getStateSection(name) || getCanadaSection(name);
+          section = getStateSection(name) || getCanadaSection(name) || getCountrySection(name);
         }
         
         if (section) {

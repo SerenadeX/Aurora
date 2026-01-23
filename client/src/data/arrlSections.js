@@ -266,6 +266,15 @@ export function getCanadaSection(provinceName) {
   return null;
 }
 
+export function getCountrySection(countryName) {
+  for (const [code, section] of Object.entries(ARRL_SECTIONS)) {
+    if (section.type === 'country' && section.country === countryName) {
+      return code;
+    }
+  }
+  return null;
+}
+
 export function getSectionInfo(code) {
   return ARRL_SECTIONS[code] || null;
 }
