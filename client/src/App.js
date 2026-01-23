@@ -5,7 +5,8 @@ import Dashboard from './components/Dashboard';
 import Admin from './components/Admin';
 import MapView from './components/MapView';
 
-const API_URL = process.env.REACT_APP_API_URL || `http://${window.location.hostname}:30017`;
+const API_PORT = process.env.REACT_APP_API_PORT || '30017';
+const API_URL = process.env.REACT_APP_API_URL || `http://${window.location.hostname}:${API_PORT}`;
 
 function App() {
   const [token, setToken] = useState(localStorage.getItem('aurora_token'));
