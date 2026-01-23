@@ -12,6 +12,7 @@ function Admin({ token, apiUrl }) {
   const [backups, setBackups] = useState([]);
   const [backupLoading, setBackupLoading] = useState(false);
   const [importLoading, setImportLoading] = useState(false);
+  const [wipeLoading, setWipeLoading] = useState(false);
   const fileInputRef = useRef(null);
 
   const fetchWhitelist = useCallback(async () => {
@@ -153,6 +154,38 @@ function Admin({ token, apiUrl }) {
     }
   };
 
+  const handleWipeAllLogs = async () => {
+    const confirmText = 'DELETE ALL';
+    const userInput = window.prompt(
+      `⚠️ WARNING: This will permanently delete ALL contact logs!\n\n` +
+      `This action cannot be undone. Consider creating a backup first.\n\n` +
+      `Type "${confirmText}" to confirm:`
+    );
+    
+    if (userInput !== confirmText) {
+      if (userInput !== null) {
+        setError('Deletion cancelled - confirmation text did not match');
+      }
+      return;
+    }
+    
+    setWipeLoading(true);
+    setError('');
+    setSuccess('');
+    
+    try {
+      const response = await axios.delete(`${apiUrl}/api/admin/contacts/all`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      
+      setSuccess(`Deleted ${response.data.deletedCount} contacts`);
+    } catch (err) {
+      setError(err.response?.data?.error || 'Failed to delete contacts');
+    } finally {
+      setWipeLoading(false);
+    }
+  };
+
   const formatFileSize = (bytes) => {
     if (bytes < 1024) return `${bytes} B`;
     if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
@@ -290,6 +323,20 @@ function Admin({ token, apiUrl }) {
             </div>
           </>
         )}
+      </div>
+
+      <div className="card">
+        <h2 className="card-title" style={{ color: 'var(--error-color)' }}>Danger Zone</h2>
+        <p style={{ color: 'var(--text-secondary)', marginBottom: '1rem' }}>
+          Permanently delete all contact logs. This cannot be undone.
+        </p>
+        <button 
+          className="btn btn-danger" 
+          onClick={handleWipeAllLogs}
+          disabled={wipeLoading}
+        >
+          {wipeLoading ? 'Deleting...' : 'Delete All Logs'}
+        </button>
       </div>
     </main>
   );
