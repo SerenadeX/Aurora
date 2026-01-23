@@ -113,7 +113,7 @@ function ContactMarkers({ markers, clubQth }) {
           [[clubQth.lat, clubQth.lon], [m.lat, m.lon]],
           { 
             color: '#ffffff', 
-            weight: 1, 
+            weight: 3, 
             opacity: 0.4
           }
         );
