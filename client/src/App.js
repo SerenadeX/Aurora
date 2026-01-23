@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import { io } from 'socket.io-client';
 import Login from './components/Login';
 import Dashboard from './components/Dashboard';
@@ -23,15 +24,15 @@ const getApiUrl = () => {
 
 const API_URL = getApiUrl();
 
-function App() {
+function AppContent() {
   const [token, setToken] = useState(localStorage.getItem('aurora_token'));
   const [user, setUser] = useState(() => {
     const saved = localStorage.getItem('aurora_user');
     return saved ? JSON.parse(saved) : null;
   });
   const [socket, setSocket] = useState(null);
-  const [view, setView] = useState('dashboard');
-  const [showObjectives, setShowObjectives] = useState(false);
+  const navigate = useNavigate();
+  const location = useLocation();
 
   useEffect(() => {
     if (!token) return;
@@ -93,11 +94,14 @@ function App() {
       socket.close();
       setSocket(null);
     }
-  }, [socket]);
+    navigate('/');
+  }, [socket, navigate]);
 
   if (!token || !user) {
     return <Login onLogin={handleLogin} apiUrl={API_URL} />;
   }
+
+  const isActive = (path) => location.pathname === path;
 
   return (
     <div className="app-container">
@@ -105,28 +109,28 @@ function App() {
         <div className="logo">Aurora</div>
         <div className="user-info">
           <button
-            className={`header-btn ${view === 'dashboard' ? 'active' : ''}`}
-            onClick={() => setView('dashboard')}
+            className={`header-btn ${isActive('/') ? 'active' : ''}`}
+            onClick={() => navigate('/')}
           >
             Logger
           </button>
           <button
-            className={`header-btn ${view === 'map' ? 'active' : ''}`}
-            onClick={() => setView('map')}
+            className={`header-btn ${isActive('/map') ? 'active' : ''}`}
+            onClick={() => navigate('/map')}
           >
             Map
           </button>
           {user.isAdmin && (
             <button
-              className={`header-btn ${view === 'admin' ? 'active' : ''}`}
-              onClick={() => setView('admin')}
+              className={`header-btn ${isActive('/admin') ? 'active' : ''}`}
+              onClick={() => navigate('/admin')}
             >
               Admin
             </button>
           )}
           <button 
-            className="header-btn"
-            onClick={() => setShowObjectives(true)}
+            className={`header-btn ${isActive('/objectives') ? 'active' : ''}`}
+            onClick={() => navigate('/objectives')}
           >
             Objectives
           </button>
@@ -137,23 +141,44 @@ function App() {
         </div>
       </header>
 
-      {view === 'dashboard' && (
-        <Dashboard 
-          token={token} 
-          user={user} 
-          socket={socket} 
-          apiUrl={API_URL}
-          showObjectives={showObjectives}
-          onCloseObjectives={() => setShowObjectives(false)}
-        />
-      )}
-      {view === 'map' && (
-        <MapView token={token} socket={socket} apiUrl={API_URL} />
-      )}
-      {view === 'admin' && (
-        <Admin token={token} apiUrl={API_URL} />
-      )}
+      <Routes>
+        <Route path="/" element={
+          <Dashboard 
+            token={token} 
+            user={user} 
+            socket={socket} 
+            apiUrl={API_URL}
+            showObjectives={false}
+            onCloseObjectives={() => {}}
+          />
+        } />
+        <Route path="/map" element={
+          <MapView token={token} socket={socket} apiUrl={API_URL} />
+        } />
+        <Route path="/admin" element={
+          user.isAdmin ? <Admin token={token} apiUrl={API_URL} /> : <Navigate to="/" />
+        } />
+        <Route path="/objectives" element={
+          <Dashboard 
+            token={token} 
+            user={user} 
+            socket={socket} 
+            apiUrl={API_URL}
+            showObjectives={true}
+            onCloseObjectives={() => navigate('/')}
+          />
+        } />
+        <Route path="*" element={<Navigate to="/" />} />
+      </Routes>
     </div>
+  );
+}
+
+function App() {
+  return (
+    <BrowserRouter>
+      <AppContent />
+    </BrowserRouter>
   );
 }
 
