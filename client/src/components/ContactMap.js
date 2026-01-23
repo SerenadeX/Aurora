@@ -79,7 +79,7 @@ function ContactMarkers({ markers, clubQth }) {
   useEffect(() => {
     if (!paneCreated.current) {
       map.createPane('linesPane');
-      map.getPane('linesPane').style.zIndex = 650;
+      map.getPane('linesPane').style.zIndex = 625;
       paneCreated.current = true;
     }
     
