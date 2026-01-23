@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import axios from 'axios';
 import EventSettings from './EventSettings';
 
@@ -9,6 +9,10 @@ function Admin({ token, apiUrl }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [backups, setBackups] = useState([]);
+  const [backupLoading, setBackupLoading] = useState(false);
+  const [importLoading, setImportLoading] = useState(false);
+  const fileInputRef = useRef(null);
 
   const fetchWhitelist = useCallback(async () => {
     try {
@@ -21,9 +25,21 @@ function Admin({ token, apiUrl }) {
     }
   }, [apiUrl, token]);
 
+  const fetchBackups = useCallback(async () => {
+    try {
+      const response = await axios.get(`${apiUrl}/api/admin/backups`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      setBackups(response.data);
+    } catch (err) {
+      console.error('Error fetching backups:', err);
+    }
+  }, [apiUrl, token]);
+
   useEffect(() => {
     fetchWhitelist();
-  }, [fetchWhitelist]);
+    fetchBackups();
+  }, [fetchWhitelist, fetchBackups]);
 
   const handleAdd = async (e) => {
     e.preventDefault();
@@ -61,6 +77,90 @@ function Admin({ token, apiUrl }) {
     } catch (err) {
       setError(err.response?.data?.error || 'Failed to remove callsign');
     }
+  };
+
+  const handleBackup = async () => {
+    setBackupLoading(true);
+    setError('');
+    setSuccess('');
+    
+    try {
+      const response = await axios.post(`${apiUrl}/api/admin/backup`, {}, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      setSuccess(`Backup created: ${response.data.filename} (${response.data.contactCount} contacts)`);
+      fetchBackups();
+    } catch (err) {
+      setError(err.response?.data?.error || 'Failed to create backup');
+    } finally {
+      setBackupLoading(false);
+    }
+  };
+
+  const handleExport = async () => {
+    try {
+      const response = await axios.get(`${apiUrl}/api/admin/export`, {
+        headers: { Authorization: `Bearer ${token}` },
+        responseType: 'blob'
+      });
+      
+      const url = window.URL.createObjectURL(new Blob([response.data]));
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `aurora_export_${new Date().toISOString().split('T')[0]}.adi`);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(err.response?.data?.error || 'Failed to export ADIF');
+    }
+  };
+
+  const handleImportClick = () => {
+    fileInputRef.current?.click();
+  };
+
+  const handleFileSelect = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    
+    const replaceAll = window.confirm(
+      'Do you want to REPLACE ALL existing contacts with this import?\n\n' +
+      'Click OK to replace all contacts.\n' +
+      'Click Cancel to add contacts to existing data.'
+    );
+    
+    setImportLoading(true);
+    setError('');
+    setSuccess('');
+    
+    try {
+      const adifContent = await file.text();
+      const response = await axios.post(`${apiUrl}/api/admin/import`, {
+        adifContent,
+        replaceAll
+      }, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      
+      setSuccess(`Imported ${response.data.imported} contacts${replaceAll ? ' (replaced all)' : ''}`);
+    } catch (err) {
+      setError(err.response?.data?.error || 'Failed to import ADIF');
+    } finally {
+      setImportLoading(false);
+      e.target.value = '';
+    }
+  };
+
+  const formatFileSize = (bytes) => {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+  };
+
+  const formatDate = (dateStr) => {
+    return new Date(dateStr).toLocaleString();
   };
 
   return (
@@ -131,6 +231,65 @@ function Admin({ token, apiUrl }) {
         </div>
         
         <EventSettings token={token} apiUrl={apiUrl} />
+      </div>
+
+      <div className="card">
+        <h2 className="card-title">Backup & Export</h2>
+        <p style={{ color: 'var(--text-secondary)', marginBottom: '1rem' }}>
+          Automatic backups run every 2 hours. Use manual backup before major changes.
+        </p>
+        
+        <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', marginBottom: '1.5rem' }}>
+          <button 
+            className="btn" 
+            onClick={handleBackup}
+            disabled={backupLoading}
+          >
+            {backupLoading ? 'Creating...' : 'Create Backup'}
+          </button>
+          <button 
+            className="btn btn-secondary" 
+            onClick={handleExport}
+          >
+            Download ADIF
+          </button>
+          <button 
+            className="btn btn-secondary" 
+            onClick={handleImportClick}
+            disabled={importLoading}
+          >
+            {importLoading ? 'Importing...' : 'Import ADIF'}
+          </button>
+          <input
+            type="file"
+            ref={fileInputRef}
+            onChange={handleFileSelect}
+            accept=".adi,.adif"
+            style={{ display: 'none' }}
+          />
+        </div>
+
+        {backups.length > 0 && (
+          <>
+            <h3 style={{ fontSize: '1rem', marginBottom: '0.5rem' }}>Recent Backups</h3>
+            <div style={{ maxHeight: '200px', overflowY: 'auto' }}>
+              {backups.slice(0, 10).map(backup => (
+                <div key={backup.filename} style={{ 
+                  display: 'flex', 
+                  justifyContent: 'space-between',
+                  padding: '0.5rem 0',
+                  borderBottom: '1px solid var(--border-color)',
+                  fontSize: '0.875rem'
+                }}>
+                  <span>{backup.filename}</span>
+                  <span style={{ color: 'var(--text-secondary)' }}>
+                    {formatFileSize(backup.size)} • {formatDate(backup.created)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
       </div>
     </main>
   );

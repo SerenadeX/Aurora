@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # Traefik Redis Configuration for Aurora
-# Usage: ./traefik-redis-setup.sh [REDIS_HOST] [REDIS_PORT]
+# Usage: ./traefik-redis-setup.sh [REDIS_HOST] [REDIS_PORT] [REDIS_PASSWORD]
 #
 # This script configures Traefik via Redis to route:
 # - aurora.lyk.pw -> tokyo3 (10.0.0.210)
@@ -11,6 +11,7 @@
 
 REDIS_HOST="${1:-localhost}"
 REDIS_PORT="${2:-6379}"
+REDIS_PASSWORD="${3:-}"
 
 DOMAIN="aurora.lyk.pw"
 BACKEND_IP="10.0.0.210"
@@ -21,7 +22,11 @@ echo "Configuring Traefik routes for $DOMAIN via Redis at $REDIS_HOST:$REDIS_POR
 
 # Function to set Redis key
 redis_set() {
-    redis-cli -h "$REDIS_HOST" -p "$REDIS_PORT" SET "$1" "$2"
+    if [ -n "$REDIS_PASSWORD" ]; then
+        redis-cli -h "$REDIS_HOST" -p "$REDIS_PORT" -a "$REDIS_PASSWORD" --no-auth-warning SET "$1" "$2"
+    else
+        redis-cli -h "$REDIS_HOST" -p "$REDIS_PORT" SET "$1" "$2"
+    fi
 }
 
 # Router: Main HTTPS router for the domain
@@ -60,4 +65,8 @@ echo "  https://${DOMAIN}/api/*      -> http://${BACKEND_IP}:${API_PORT}"
 echo "  https://${DOMAIN}/socket.io/* -> http://${BACKEND_IP}:${API_PORT}"
 echo ""
 echo "To verify, run:"
-echo "  redis-cli -h $REDIS_HOST -p $REDIS_PORT KEYS 'traefik/http/*aurora*'"
+if [ -n "$REDIS_PASSWORD" ]; then
+    echo "  redis-cli -h $REDIS_HOST -p $REDIS_PORT -a 'YOUR_PASSWORD' KEYS 'traefik/http/*aurora*'"
+else
+    echo "  redis-cli -h $REDIS_HOST -p $REDIS_PORT KEYS 'traefik/http/*aurora*'"
+fi

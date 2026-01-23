@@ -29,11 +29,14 @@ services:
       CLUB_CALLSIGN: ${CLUB_CALLSIGN:-}
       HAMQTH_USER: ${HAMQTH_USER:-}
       HAMQTH_PASS: ${HAMQTH_PASS:-}
+      BACKUP_DIR: /app/backups
     ports:
       - "30017:3001"
     depends_on:
       db:
         condition: service_healthy
+    volumes:
+      - aurora_backups:/app/backups
 
   client:
     build: ./client
@@ -47,3 +50,4 @@ services:
 
 volumes:
   postgres_data:
+  aurora_backups:
