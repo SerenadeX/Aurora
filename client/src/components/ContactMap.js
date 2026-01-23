@@ -78,11 +78,21 @@ function SectionLabels({ sectionCounts, sectionCenters, colorAssignments }) {
 
 function MapAutoZoom({ markers, clubQth }) {
   const map = useMap();
-  const hasZoomed = useRef(false);
+  const prevMarkersCount = useRef(0);
   
   useEffect(() => {
-    if (hasZoomed.current) return;
-    if (!clubQth?.lat || markers.length === 0) return;
+    if (!clubQth?.lat) return;
+    if (markers.length === 0 && prevMarkersCount.current === 0) return;
+    
+    const markersChanged = markers.length !== prevMarkersCount.current;
+    prevMarkersCount.current = markers.length;
+    
+    if (!markersChanged && markers.length > 0) return;
+    
+    if (markers.length === 0) {
+      map.flyTo([clubQth.lat, clubQth.lon], 5, { duration: 1 });
+      return;
+    }
     
     const clubWeight = 0.5;
     const contactWeight = 0.5 / markers.length;
@@ -101,8 +111,6 @@ function MapAutoZoom({ markers, clubQth }) {
     map.flyTo([weightedLat, weightedLon], map.getBoundsZoom(bounds.pad(0.1)), {
       duration: 1.5
     });
-    
-    hasZoomed.current = true;
   }, [map, markers, clubQth]);
   
   return null;

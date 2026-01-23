@@ -28,6 +28,7 @@ function MapView({ token, socket, apiUrl }) {
   const [contacts, setContacts] = useState([]);
   const [sectionCounts, setSectionCounts] = useState({});
   const [settings, setSettings] = useState({ club_grid: '', club_callsign: '' });
+  const [newContactId, setNewContactId] = useState(null);
 
   const fetchContacts = useCallback(async () => {
     try {
@@ -72,6 +73,8 @@ function MapView({ token, socket, apiUrl }) {
     if (socket) {
       const handleNewContact = (contact) => {
         setContacts(prev => [contact, ...prev]);
+        setNewContactId(contact.id);
+        setTimeout(() => setNewContactId(null), 1000);
         fetchSectionCounts();
       };
 
@@ -136,9 +139,13 @@ function MapView({ token, socket, apiUrl }) {
         <h3 className="map-overlay-title">Latest Contacts</h3>
         <div className="map-overlay-list">
           {latestContacts.map(contact => (
-            <div key={contact.id} className="map-overlay-contact">
+            <div 
+              key={contact.id} 
+              className={`map-overlay-contact ${contact.id === newContactId ? 'new-overlay-contact' : ''}`}
+            >
               <span className="overlay-callsign">{contact.contact_callsign}</span>
               <span className="overlay-exchange">{contact.class} {contact.section}</span>
+              <span className="overlay-freq">{parseFloat(contact.frequency).toFixed(3)}</span>
               <span className="overlay-time">{formatTime(contact.timestamp)}</span>
             </div>
           ))}
