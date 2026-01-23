@@ -59,6 +59,7 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
   const [sectionCounts, setSectionCounts] = useState({});
   const [newContactId, setNewContactId] = useState(null);
   const [objectives, setObjectives] = useState({});
+  const [settings, setSettings] = useState({ club_grid: '', club_section: '', event_class: 'O', event_category: '1' });
   
   const chartData = useMemo(() => {
     if (!contacts.length) return { bands: [], sections: [], classes: [], operators: [], modes: [] };
@@ -187,12 +188,24 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
     }
   }, [apiUrl, token]);
 
+  const fetchSettings = useCallback(async () => {
+    try {
+      const response = await axios.get(`${apiUrl}/api/settings`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      setSettings(response.data);
+    } catch (err) {
+      console.error('Error fetching settings:', err);
+    }
+  }, [apiUrl, token]);
+
   useEffect(() => {
     fetchContacts();
     fetchStats();
     fetchSectionCounts();
     fetchObjectives();
-  }, [fetchContacts, fetchStats, fetchSectionCounts, fetchObjectives]);
+    fetchSettings();
+  }, [fetchContacts, fetchStats, fetchSectionCounts, fetchObjectives, fetchSettings]);
 
   useEffect(() => {
     if (socket) {
@@ -392,6 +405,15 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
             </button>
           )}
         </div>
+        
+        {settings.club_section && (
+          <div className="exchange-display">
+            <span className="exchange-label">Your Exchange:</span>
+            <span className="exchange-value">{settings.event_category}{settings.event_class} {settings.club_section}</span>
+            {settings.club_grid && <span className="exchange-grid">Grid: {settings.club_grid}</span>}
+          </div>
+        )}
+        
         <form onSubmit={handleSubmit}>
           <div className="form-grid">
             <div className="form-group">
