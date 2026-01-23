@@ -1,0 +1,143 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import axios from 'axios';
+
+const CLASSES = [
+  { value: 'H', label: 'H - Home Station' },
+  { value: 'I', label: 'I - Indoor Station' },
+  { value: 'O', label: 'O - Outdoor Station' },
+  { value: 'M', label: 'M - Mobile Station' }
+];
+
+function EventSettings({ token, apiUrl, onSettingsChange }) {
+  const [settings, setSettings] = useState({
+    club_grid: '',
+    club_section: '',
+    event_class: 'O',
+    event_category: '1'
+  });
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState('');
+
+  const fetchSettings = useCallback(async () => {
+    try {
+      const response = await axios.get(`${apiUrl}/api/settings`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      setSettings(prev => ({ ...prev, ...response.data }));
+    } catch (err) {
+      console.error('Error fetching settings:', err);
+    }
+  }, [apiUrl, token]);
+
+  useEffect(() => {
+    fetchSettings();
+  }, [fetchSettings]);
+
+  const handleChange = (key, value) => {
+    setSettings(prev => ({ ...prev, [key]: value }));
+  };
+
+  const handleSave = async () => {
+    setSaving(true);
+    setMessage('');
+    
+    try {
+      await axios.put(`${apiUrl}/api/settings`, { settings }, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      setMessage('Settings saved successfully!');
+      if (onSettingsChange) onSettingsChange(settings);
+      setTimeout(() => setMessage(''), 3000);
+    } catch (err) {
+      setMessage('Error saving settings');
+      console.error('Error saving settings:', err);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const validateGrid = (grid) => {
+    const gridRegex = /^[A-R]{2}[0-9]{2}([a-x]{2})?$/i;
+    return grid === '' || gridRegex.test(grid);
+  };
+
+  return (
+    <div className="settings-section">
+      <h3 className="settings-title">Event Settings</h3>
+      
+      <div className="settings-grid">
+        <div className="form-group">
+          <label>Club QTH Grid Square</label>
+          <input
+            type="text"
+            value={settings.club_grid}
+            onChange={(e) => handleChange('club_grid', e.target.value.toUpperCase())}
+            placeholder="FN31pr"
+            maxLength="6"
+            className={!validateGrid(settings.club_grid) ? 'invalid' : ''}
+          />
+          {!validateGrid(settings.club_grid) && (
+            <small className="error-text">Invalid grid format (e.g., FN31 or FN31pr)</small>
+          )}
+        </div>
+        
+        <div className="form-group">
+          <label>ARRL Section</label>
+          <input
+            type="text"
+            value={settings.club_section}
+            onChange={(e) => handleChange('club_section', e.target.value.toUpperCase())}
+            placeholder="NNJ"
+            maxLength="4"
+          />
+        </div>
+        
+        <div className="form-group">
+          <label>Event Class</label>
+          <select
+            value={settings.event_class}
+            onChange={(e) => handleChange('event_class', e.target.value)}
+          >
+            {CLASSES.map(c => (
+              <option key={c.value} value={c.value}>{c.label}</option>
+            ))}
+          </select>
+        </div>
+        
+        <div className="form-group">
+          <label>Category (# of Transmitters)</label>
+          <select
+            value={settings.event_category}
+            onChange={(e) => handleChange('event_category', e.target.value)}
+          >
+            {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => (
+              <option key={n} value={n}>{n}</option>
+            ))}
+          </select>
+        </div>
+      </div>
+      
+      <div className="exchange-preview">
+        <strong>Your Exchange:</strong> {settings.event_category}{settings.event_class} {settings.club_section || '???'}
+        {settings.club_grid && <span className="grid-info"> (Grid: {settings.club_grid})</span>}
+      </div>
+      
+      <div className="settings-actions">
+        <button 
+          className="btn" 
+          onClick={handleSave} 
+          disabled={saving || !validateGrid(settings.club_grid)}
+        >
+          {saving ? 'Saving...' : 'Save Settings'}
+        </button>
+        {message && (
+          <span className={message.includes('Error') ? 'error-text' : 'success-text'}>
+            {message}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export default EventSettings;

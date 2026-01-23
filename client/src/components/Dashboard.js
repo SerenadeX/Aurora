@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import axios from 'axios';
 import ContactMap from './ContactMap';
+import ObjectivesTracker from './ObjectivesTracker';
 
 const MODES = ['SSB', 'CW', 'FM', 'AM', 'RTTY', 'FT8', 'FT4', 'PSK31', 'JS8'];
 const BANDS = [
@@ -370,6 +371,13 @@ function Dashboard({ token, user, socket, apiUrl }) {
           <BarChart data={chartData.operators} title="Top Operators" color="#fb923c" />
         </div>
       </div>
+
+      <ObjectivesTracker 
+        token={token} 
+        apiUrl={apiUrl} 
+        contacts={contacts}
+        isAdmin={user?.isAdmin}
+      />
 
       <div className="card">
         <h2 className="card-title">Recent Contacts</h2>

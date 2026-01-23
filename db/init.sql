@@ -49,3 +49,26 @@ CREATE INDEX idx_contacts_contact ON contacts(contact_callsign);
 CREATE INDEX idx_contacts_section ON contacts(section);
 CREATE INDEX idx_contacts_timestamp ON contacts(timestamp DESC);
 CREATE INDEX idx_callsign_cache_cached_at ON callsign_cache(cached_at);
+
+-- Event settings (club QTH, etc.)
+CREATE TABLE settings (
+    key VARCHAR(50) PRIMARY KEY,
+    value TEXT,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+-- WFD Objectives tracking
+CREATE TABLE objectives (
+    id VARCHAR(50) PRIMARY KEY,
+    completed BOOLEAN DEFAULT FALSE,
+    auto_detected BOOLEAN DEFAULT FALSE,
+    completed_at TIMESTAMP WITH TIME ZONE,
+    notes TEXT
+);
+
+-- Initialize default settings
+INSERT INTO settings (key, value) VALUES 
+    ('club_grid', ''),
+    ('club_section', ''),
+    ('event_class', 'O'),
+    ('event_category', '1');

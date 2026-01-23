@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
+import EventSettings from './EventSettings';
 
 function Admin({ token, apiUrl }) {
   const [whitelist, setWhitelist] = useState([]);
@@ -128,6 +129,8 @@ function Admin({ token, apiUrl }) {
             </p>
           )}
         </div>
+        
+        <EventSettings token={token} apiUrl={apiUrl} />
       </div>
     </main>
   );

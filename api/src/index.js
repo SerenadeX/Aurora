@@ -226,6 +226,79 @@ app.get('/api/sections', authenticateToken, async (req, res) => {
   }
 });
 
+app.get('/api/settings', authenticateToken, async (req, res) => {
+  try {
+    const result = await pool.query('SELECT key, value FROM settings');
+    const settings = {};
+    result.rows.forEach(row => {
+      settings[row.key] = row.value;
+    });
+    res.json(settings);
+  } catch (err) {
+    console.error('Error fetching settings:', err);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+app.put('/api/settings', authenticateToken, requireAdmin, async (req, res) => {
+  const { settings } = req.body;
+  
+  try {
+    for (const [key, value] of Object.entries(settings)) {
+      await pool.query(
+        `INSERT INTO settings (key, value, updated_at) VALUES ($1, $2, NOW())
+         ON CONFLICT (key) DO UPDATE SET value = $2, updated_at = NOW()`,
+        [key, value]
+      );
+    }
+    res.json({ success: true });
+  } catch (err) {
+    console.error('Error updating settings:', err);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+app.get('/api/objectives', authenticateToken, async (req, res) => {
+  try {
+    const result = await pool.query('SELECT * FROM objectives');
+    const objectives = {};
+    result.rows.forEach(row => {
+      objectives[row.id] = {
+        completed: row.completed,
+        autoDetected: row.auto_detected,
+        completedAt: row.completed_at,
+        notes: row.notes
+      };
+    });
+    res.json(objectives);
+  } catch (err) {
+    console.error('Error fetching objectives:', err);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+app.put('/api/objectives/:id', authenticateToken, requireAdmin, async (req, res) => {
+  const { id } = req.params;
+  const { completed, autoDetected, notes } = req.body;
+  
+  try {
+    await pool.query(
+      `INSERT INTO objectives (id, completed, auto_detected, completed_at, notes)
+       VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT (id) DO UPDATE SET 
+         completed = $2, 
+         auto_detected = $3,
+         completed_at = $4,
+         notes = $5`,
+      [id, completed, autoDetected || false, completed ? new Date() : null, notes || null]
+    );
+    res.json({ success: true });
+  } catch (err) {
+    console.error('Error updating objective:', err);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
 const initAdmin = async () => {
   try {
     await pool.query(
