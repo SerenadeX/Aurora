@@ -156,7 +156,8 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
     frequency: '',
     mode: 'SSB',
     class: '',
-    section: ''
+    section: '',
+    time: ''
   });
   const [editingContact, setEditingContact] = useState(null);
   const [submitting, setSubmitting] = useState(false);
@@ -314,7 +315,8 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
         frequency: form.frequency,
         mode: form.mode,
         class: '',
-        section: ''
+        section: '',
+        time: ''
       });
       setLookupInfo(null);
       callsignInputRef.current?.focus();
@@ -340,7 +342,8 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
       frequency: contact.frequency,
       mode: contact.mode,
       class: contact.class,
-      section: contact.section
+      section: contact.section,
+      time: contact.time || ''
     });
     callsignInputRef.current?.focus();
   };
@@ -352,7 +355,8 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
       frequency: form.frequency,
       mode: form.mode,
       class: '',
-      section: ''
+      section: '',
+      time: ''
     });
   };
 
@@ -448,7 +452,9 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
                 onChange={(e) => handleCallsignChange(e.target.value)}
                 placeholder="W1AW"
                 autoComplete="off"
+                autoCorrect="off"
                 autoCapitalize="characters"
+                style={{ textTransform: 'uppercase' }}
               />
               {lookupInfo && (
                 <small style={{ color: 'var(--accent-aurora)', fontSize: '0.75rem' }}>
@@ -488,6 +494,10 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
                 onChange={(e) => setForm(prev => ({ ...prev, class: e.target.value.toUpperCase() }))}
                 placeholder="1O"
                 maxLength="4"
+                autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="characters"
+                style={{ textTransform: 'uppercase' }}
               />
             </div>
             
@@ -499,14 +509,29 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
                 onChange={(e) => setForm(prev => ({ ...prev, section: e.target.value.toUpperCase() }))}
                 placeholder="CO"
                 maxLength="4"
+                autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="characters"
+                style={{ textTransform: 'uppercase' }}
               />
             </div>
             
-            <div className="form-group" style={{ justifyContent: 'flex-end' }}>
-              <button type="submit" className="btn" disabled={submitting}>
-                {submitting ? (editingContact ? 'Saving...' : 'Logging...') : (editingContact ? 'Save Changes' : 'Log QSO')}
-              </button>
+            <div className="form-group" style={{ minWidth: '200px' }}>
+              <label>Date/Time (UTC)</label>
+              <input
+                type="datetime-local"
+                value={form.time}
+                onChange={(e) => setForm(prev => ({ ...prev, time: e.target.value }))}
+                autoComplete="off"
+                style={{ width: '100%' }}
+              />
             </div>
+          </div>
+          
+          <div style={{ marginTop: '1rem', display: 'flex', justifyContent: 'flex-end' }}>
+            <button type="submit" className="btn" disabled={submitting}>
+              {submitting ? (editingContact ? 'Saving...' : 'Logging...') : (editingContact ? 'Save Changes' : 'Log QSO')}
+            </button>
           </div>
           
           <div style={{ marginTop: '1rem', display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>

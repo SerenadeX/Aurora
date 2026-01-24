@@ -116,7 +116,7 @@ function DXLabel({ dxCount }) {
     <div style={{
       position: 'absolute',
       bottom: '20px',
-      right: '20px',
+      left: '20px',
       background: 'rgba(15, 23, 42, 0.95)',
       color: color,
       padding: '8px 12px',
