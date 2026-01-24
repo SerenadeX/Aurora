@@ -7,6 +7,28 @@ const { Pool } = require('pg');
 const callsignLookup = require('./services/callsignLookup');
 const adifService = require('./services/adifService');
 
+function gridToLatLon(grid) {
+  if (!grid || grid.length < 4) return null;
+  grid = grid.toUpperCase();
+  
+  const lon = (grid.charCodeAt(0) - 65) * 20 - 180;
+  const lat = (grid.charCodeAt(1) - 65) * 10 - 90;
+  const lonSub = parseInt(grid[2]) * 2;
+  const latSub = parseInt(grid[3]);
+  
+  let finalLon = lon + lonSub + 1;
+  let finalLat = lat + latSub + 0.5;
+  
+  if (grid.length >= 6) {
+    const lonSubSub = (grid.charCodeAt(4) - 65) * (2 / 24);
+    const latSubSub = (grid.charCodeAt(5) - 65) * (1 / 24);
+    finalLon = lon + lonSub + lonSubSub + (1 / 24);
+    finalLat = lat + latSub + latSubSub + (0.5 / 24);
+  }
+  
+  return { lat: finalLat, lon: finalLon };
+}
+
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server, {
@@ -94,7 +116,7 @@ app.get('/api/contacts', authenticateToken, async (req, res) => {
 });
 
 app.post('/api/contacts', authenticateToken, async (req, res) => {
-  const { contactCallsign, frequency, mode, class: qsoClass, section } = req.body;
+  const { contactCallsign, frequency, mode, class: qsoClass, section, gridsquare } = req.body;
   const operatorCallsign = req.user.callsign;
   const stationCallsign = CLUB_CALLSIGN || operatorCallsign;
   
@@ -104,6 +126,29 @@ app.post('/api/contacts', authenticateToken, async (req, res) => {
   
   try {
     const lookup = await callsignLookup.lookup(pool, contactCallsign.toUpperCase());
+    
+    let contactGrid = lookup?.grid_square || null;
+    let contactLat = lookup?.latitude || null;
+    let contactLon = lookup?.longitude || null;
+    const contactCity = lookup?.city || null;
+    const contactState = lookup?.state || null;
+    
+    // Use manually entered gridsquare if provided and we don't have one from lookup
+    if (gridsquare && !contactGrid) {
+      contactGrid = gridsquare.toUpperCase();
+    }
+    
+    // If we have grid but no lat/lon, convert grid to lat/lon
+    if (contactGrid && (!contactLat || !contactLon)) {
+      const coords = gridToLatLon(contactGrid);
+      if (coords) {
+        contactLat = coords.lat;
+        contactLon = coords.lon;
+      }
+    }
+    
+    // If we have lat/lon but no grid, we could convert (but grid->latlon is more common)
+    // For now, just use what we have
     
     const result = await pool.query(
       `INSERT INTO contacts 
@@ -118,11 +163,11 @@ app.post('/api/contacts', authenticateToken, async (req, res) => {
         mode.toUpperCase(),
         qsoClass.toUpperCase(),
         section.toUpperCase(),
-        lookup?.grid_square || null,
-        lookup?.latitude || null,
-        lookup?.longitude || null,
-        lookup?.city || null,
-        lookup?.state || null
+        contactGrid,
+        contactLat,
+        contactLon,
+        contactCity,
+        contactState
       ]
     );
     
@@ -137,17 +182,33 @@ app.post('/api/contacts', authenticateToken, async (req, res) => {
 
 app.put('/api/contacts/:id', authenticateToken, async (req, res) => {
   const { id } = req.params;
-  const { contactCallsign, frequency, mode, class: qsoClass, section } = req.body;
+  const { contactCallsign, frequency, mode, class: qsoClass, section, gridsquare } = req.body;
   
   if (!contactCallsign || !frequency || !mode || !qsoClass || !section) {
     return res.status(400).json({ error: 'Missing required fields' });
   }
   
   try {
+    let contactGrid = gridsquare ? gridsquare.toUpperCase() : null;
+    let contactLat = null;
+    let contactLon = null;
+    
+    // If gridsquare provided, convert to lat/lon
+    if (contactGrid) {
+      const coords = gridToLatLon(contactGrid);
+      if (coords) {
+        contactLat = coords.lat;
+        contactLon = coords.lon;
+      }
+    }
+    
     const result = await pool.query(
       `UPDATE contacts 
-       SET contact_callsign = $1, frequency = $2, mode = $3, class = $4, section = $5
-       WHERE id = $6
+       SET contact_callsign = $1, frequency = $2, mode = $3, class = $4, section = $5,
+           contact_grid = COALESCE($6, contact_grid),
+           contact_lat = COALESCE($7, contact_lat),
+           contact_lon = COALESCE($8, contact_lon)
+       WHERE id = $9
        RETURNING *`,
       [
         contactCallsign.toUpperCase(),
@@ -155,6 +216,9 @@ app.put('/api/contacts/:id', authenticateToken, async (req, res) => {
         mode.toUpperCase(),
         qsoClass.toUpperCase(),
         section.toUpperCase(),
+        contactGrid,
+        contactLat,
+        contactLon,
         id
       ]
     );

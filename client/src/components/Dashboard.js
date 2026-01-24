@@ -157,7 +157,8 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
     mode: 'SSB',
     class: '',
     section: '',
-    time: ''
+    time: '',
+    gridsquare: ''
   });
   const [editingContact, setEditingContact] = useState(null);
   const [submitting, setSubmitting] = useState(false);
@@ -263,7 +264,7 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
   const lookupCallsign = useCallback(async (callsign) => {
     if (callsign.length < 3) {
       setLookupInfo(null);
-      return;
+      return null;
     }
 
     try {
@@ -271,8 +272,10 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
         headers: { Authorization: `Bearer ${token}` }
       });
       setLookupInfo(response.data);
+      return response.data;
     } catch (err) {
       setLookupInfo(null);
+      return null;
     }
   }, [apiUrl, token]);
 
@@ -284,8 +287,11 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
       clearTimeout(lookupTimeoutRef.current);
     }
     
-    lookupTimeoutRef.current = setTimeout(() => {
-      lookupCallsign(upper);
+    lookupTimeoutRef.current = setTimeout(async () => {
+      const info = await lookupCallsign(upper);
+      if (info?.grid_square && !form.gridsquare) {
+        setForm(prev => ({ ...prev, gridsquare: info.grid_square.toUpperCase() }));
+      }
     }, 500);
   };
 
@@ -316,7 +322,8 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
         mode: form.mode,
         class: '',
         section: '',
-        time: ''
+        time: '',
+        gridsquare: ''
       });
       setLookupInfo(null);
       callsignInputRef.current?.focus();
@@ -343,7 +350,8 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
       mode: contact.mode,
       class: contact.class,
       section: contact.section,
-      time: contact.time || ''
+      time: contact.time || '',
+      gridsquare: contact.contact_grid || ''
     });
     callsignInputRef.current?.focus();
   };
@@ -356,7 +364,8 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
       mode: form.mode,
       class: '',
       section: '',
-      time: ''
+      time: '',
+      gridsquare: ''
     });
   };
 
@@ -509,6 +518,21 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
                 onChange={(e) => setForm(prev => ({ ...prev, section: e.target.value.toUpperCase() }))}
                 placeholder="CO"
                 maxLength="4"
+                autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="characters"
+                style={{ textTransform: 'uppercase' }}
+              />
+            </div>
+            
+            <div className="form-group">
+              <label>Grid Square</label>
+              <input
+                type="text"
+                value={form.gridsquare}
+                onChange={(e) => setForm(prev => ({ ...prev, gridsquare: e.target.value.toUpperCase() }))}
+                placeholder="DM79"
+                maxLength="6"
                 autoComplete="off"
                 autoCorrect="off"
                 autoCapitalize="characters"
