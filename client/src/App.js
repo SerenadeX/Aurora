@@ -5,6 +5,7 @@ import Login from './components/Login';
 import Dashboard from './components/Dashboard';
 import Admin from './components/Admin';
 import MapView from './components/MapView';
+import LogView from './components/LogView';
 
 const getApiUrl = () => {
   if (process.env.REACT_APP_API_URL) return process.env.REACT_APP_API_URL;
@@ -38,6 +39,8 @@ function AppContent() {
     if (!token) return;
     
     let isMounted = true;
+    let disconnectTimer = null;
+    
     const newSocket = io(API_URL, {
       auth: { token },
       transports: ['polling', 'websocket'],
@@ -50,12 +53,20 @@ function AppContent() {
     newSocket.on('connect', () => {
       if (isMounted) {
         console.log('Socket connected:', newSocket.id);
+        if (disconnectTimer) {
+          clearTimeout(disconnectTimer);
+          disconnectTimer = null;
+        }
       }
     });
     
     newSocket.on('disconnect', (reason) => {
       if (isMounted) {
         console.log('Socket disconnected:', reason);
+        disconnectTimer = setTimeout(() => {
+          console.log('Socket disconnected for 1 minute, refreshing page...');
+          window.location.reload();
+        }, 60000);
       }
     });
     
@@ -71,6 +82,9 @@ function AppContent() {
 
     return () => {
       isMounted = false;
+      if (disconnectTimer) {
+        clearTimeout(disconnectTimer);
+      }
       newSocket.close();
     };
   }, [token]);
@@ -112,13 +126,25 @@ function AppContent() {
             className={`header-btn ${isActive('/') ? 'active' : ''}`}
             onClick={() => navigate('/')}
           >
-            Logger
+            Entry
+          </button>
+          <button
+            className={`header-btn ${isActive('/log') ? 'active' : ''}`}
+            onClick={() => navigate('/log')}
+          >
+            Log
           </button>
           <button
             className={`header-btn ${isActive('/map') ? 'active' : ''}`}
             onClick={() => navigate('/map')}
           >
             Map
+          </button>
+          <button 
+            className={`header-btn ${isActive('/objectives') ? 'active' : ''}`}
+            onClick={() => navigate('/objectives')}
+          >
+            Objectives
           </button>
           {user.isAdmin && (
             <button
@@ -128,12 +154,6 @@ function AppContent() {
               Admin
             </button>
           )}
-          <button 
-            className={`header-btn ${isActive('/objectives') ? 'active' : ''}`}
-            onClick={() => navigate('/objectives')}
-          >
-            Objectives
-          </button>
           <span className="callsign-badge">{user.callsign}</span>
           <button className="header-btn" onClick={handleLogout}>
             Logout
@@ -154,6 +174,9 @@ function AppContent() {
         } />
         <Route path="/map" element={
           <MapView token={token} socket={socket} apiUrl={API_URL} />
+        } />
+        <Route path="/log" element={
+          <LogView token={token} socket={socket} apiUrl={API_URL} user={user} />
         } />
         <Route path="/admin" element={
           user.isAdmin ? <Admin token={token} apiUrl={API_URL} /> : <Navigate to="/" />

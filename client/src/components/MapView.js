@@ -143,10 +143,15 @@ function MapView({ token, socket, apiUrl }) {
               key={contact.id} 
               className={`map-overlay-contact ${contact.id === newContactId ? 'new-overlay-contact' : ''}`}
             >
-              <span className="overlay-callsign">{contact.contact_callsign}</span>
-              <span className="overlay-exchange">{contact.class} {contact.section}</span>
-              <span className="overlay-freq">{parseFloat(contact.frequency).toFixed(3)}</span>
-              <span className="overlay-time">{formatTime(contact.timestamp)}</span>
+              <div className="overlay-row-top">
+                <span className="overlay-callsign">{contact.contact_callsign}</span>
+                <span className="overlay-exchange">{contact.class} {contact.section}</span>
+              </div>
+              <div className="overlay-row-bottom">
+                <span className="overlay-freq">{parseFloat(contact.frequency).toFixed(3)} MHz</span>
+                <span className="overlay-mode">{contact.mode}</span>
+                <span className="overlay-time">{formatTime(contact.timestamp)}</span>
+              </div>
             </div>
           ))}
           {latestContacts.length === 0 && (
