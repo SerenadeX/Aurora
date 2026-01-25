@@ -371,8 +371,8 @@ html {
   top: 50%;
   left: 1.5rem;
   transform: translateY(-50%);
-  width: 192px;
-  max-height: 240px;
+  width: 220px;
+  max-height: 280px;
   background: var(--bg-card);
   backdrop-filter: blur(10px);
   border: 1px solid var(--border-color);
@@ -392,17 +392,37 @@ html {
 }
 
 .map-overlay-list {
-  max-height: 180px;
+  max-height: 220px;
   overflow-y: auto;
 }
 
 .map-overlay-contact {
   display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.375rem 0.75rem;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.5rem 0.75rem;
   border-bottom: 1px solid var(--border-color);
-  font-size: 0.75rem;
+}
+
+.overlay-row-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.overlay-row-bottom {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  font-size: 0.7rem;
+  color: var(--text-secondary);
+}
+
+.overlay-mode {
+  background: var(--bg-primary);
+  padding: 0.1rem 0.3rem;
+  border-radius: 0.2rem;
+  font-size: 0.65rem;
 }
 
 .map-overlay-contact:last-child {
@@ -412,7 +432,7 @@ html {
 .overlay-callsign {
   font-weight: 600;
   color: var(--text-primary);
-  min-width: 70px;
+  font-size: 0.85rem;
 }
 
 .overlay-exchange {
