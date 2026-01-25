@@ -116,7 +116,7 @@ app.get('/api/contacts', authenticateToken, async (req, res) => {
 });
 
 app.post('/api/contacts', authenticateToken, async (req, res) => {
-  const { contactCallsign, frequency, mode, class: qsoClass, section, gridsquare } = req.body;
+  const { contactCallsign, frequency, mode, class: qsoClass, section, gridsquare, time } = req.body;
   const operatorCallsign = req.user.callsign;
   const stationCallsign = CLUB_CALLSIGN || operatorCallsign;
   
@@ -147,13 +147,13 @@ app.post('/api/contacts', authenticateToken, async (req, res) => {
       }
     }
     
-    // If we have lat/lon but no grid, we could convert (but grid->latlon is more common)
-    // For now, just use what we have
+    // Use provided timestamp or default to now
+    const timestamp = time ? new Date(time) : new Date();
     
     const result = await pool.query(
       `INSERT INTO contacts 
-       (station_callsign, operator_callsign, contact_callsign, frequency, mode, class, section, contact_grid, contact_lat, contact_lon, contact_city, contact_state)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+       (station_callsign, operator_callsign, contact_callsign, frequency, mode, class, section, contact_grid, contact_lat, contact_lon, contact_city, contact_state, timestamp)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
        RETURNING *`,
       [
         stationCallsign,
@@ -167,7 +167,8 @@ app.post('/api/contacts', authenticateToken, async (req, res) => {
         contactLat,
         contactLon,
         contactCity,
-        contactState
+        contactState,
+        timestamp
       ]
     );
     
@@ -182,7 +183,7 @@ app.post('/api/contacts', authenticateToken, async (req, res) => {
 
 app.put('/api/contacts/:id', authenticateToken, async (req, res) => {
   const { id } = req.params;
-  const { contactCallsign, frequency, mode, class: qsoClass, section, gridsquare } = req.body;
+  const { contactCallsign, frequency, mode, class: qsoClass, section, gridsquare, time, operatorCallsign } = req.body;
   
   if (!contactCallsign || !frequency || !mode || !qsoClass || !section) {
     return res.status(400).json({ error: 'Missing required fields' });
@@ -202,13 +203,18 @@ app.put('/api/contacts/:id', authenticateToken, async (req, res) => {
       }
     }
     
+    const timestamp = time ? new Date(time) : null;
+    const operator = operatorCallsign ? operatorCallsign.toUpperCase() : null;
+    
     const result = await pool.query(
       `UPDATE contacts 
        SET contact_callsign = $1, frequency = $2, mode = $3, class = $4, section = $5,
            contact_grid = COALESCE($6, contact_grid),
            contact_lat = COALESCE($7, contact_lat),
-           contact_lon = COALESCE($8, contact_lon)
-       WHERE id = $9
+           contact_lon = COALESCE($8, contact_lon),
+           timestamp = COALESCE($9, timestamp),
+           operator_callsign = COALESCE($10, operator_callsign)
+       WHERE id = $11
        RETURNING *`,
       [
         contactCallsign.toUpperCase(),
@@ -219,6 +225,8 @@ app.put('/api/contacts/:id', authenticateToken, async (req, res) => {
         contactGrid,
         contactLat,
         contactLon,
+        timestamp,
+        operator,
         id
       ]
     );
