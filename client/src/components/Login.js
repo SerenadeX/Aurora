@@ -27,7 +27,7 @@ function Login({ onLogin, apiUrl }) {
     <div className="login-container">
       <div className="login-card">
         <h1 className="login-logo">Aurora</h1>
-        <p className="login-subtitle">Winter Field Day Logger</p>
+        <p className="login-subtitle">Field Day Logger</p>
         
         <form className="login-form" onSubmit={handleSubmit}>
           <input
