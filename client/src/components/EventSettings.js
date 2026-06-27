@@ -128,7 +128,13 @@ function EventSettings({ token, apiUrl, onSettingsChange }) {
         setGeolocating(false);
       },
       (err) => {
-        setGeoError(`Location error: ${err.message}`);
+        if (err.code === 1) {
+          setGeoError('Location access denied — check browser site permissions.');
+        } else if (err.code === 3) {
+          setGeoError('Location timed out. Try again.');
+        } else {
+          setGeoError(`Location unavailable: ${err.message}`);
+        }
         setGeolocating(false);
       },
       { enableHighAccuracy: true, timeout: 10000 }
