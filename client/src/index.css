@@ -10,6 +10,26 @@
   --border-color: rgba(148, 163, 184, 0.2);
   --error: #f87171;
   --success: #4ade80;
+  --body-gradient-mid: #1e3a5f;
+  --body-gradient-end: #134e4a;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg-primary: #f1f5f9;
+    --bg-secondary: #e2e8f0;
+    --bg-card: rgba(255, 255, 255, 0.85);
+    --accent-primary: #0284c7;
+    --accent-secondary: #0891b2;
+    --accent-aurora: #059669;
+    --text-primary: #0f172a;
+    --text-secondary: #475569;
+    --border-color: rgba(71, 85, 105, 0.2);
+    --error: #dc2626;
+    --success: #16a34a;
+    --body-gradient-mid: #bfdbfe;
+    --body-gradient-end: #a7f3d0;
+  }
 }
 
 * {
@@ -20,7 +40,7 @@
 
 body {
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
-  background: linear-gradient(135deg, var(--bg-primary) 0%, #1e3a5f 50%, #134e4a 100%) !important;
+  background: linear-gradient(135deg, var(--bg-primary) 0%, var(--body-gradient-mid) 50%, var(--body-gradient-end) 100%) !important;
   background-attachment: fixed !important;
   color: var(--text-primary);
   min-height: 100vh;
@@ -298,7 +318,7 @@ html {
 }
 
 .contact-mode {
-  background: var(--bg-primary);
+  background: var(--bg-secondary);
   padding: 0.125rem 0.375rem;
   border-radius: 0.25rem;
 }
@@ -419,7 +439,7 @@ html {
 }
 
 .overlay-mode {
-  background: var(--bg-primary);
+  background: var(--bg-secondary);
   padding: 0.1rem 0.3rem;
   border-radius: 0.2rem;
   font-size: 0.65rem;
@@ -984,7 +1004,7 @@ input.invalid {
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(0, 0, 0, 0.8);
+  background: rgba(0, 0, 0, 0.6);
   backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
@@ -1175,7 +1195,7 @@ input.invalid {
 }
 
 .log-edit-input {
-  background: var(--bg-primary);
+  background: var(--bg-secondary);
   border: 1px solid var(--accent-primary);
   border-radius: 0.25rem;
   padding: 0.25rem 0.5rem;
