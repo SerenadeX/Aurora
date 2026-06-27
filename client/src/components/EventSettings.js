@@ -20,6 +20,7 @@ function EventSettings({ token, apiUrl, onSettingsChange }) {
   });
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
+  const [loaded, setLoaded] = useState(false);
 
   const fetchSettings = useCallback(async () => {
     try {
@@ -27,8 +28,10 @@ function EventSettings({ token, apiUrl, onSettingsChange }) {
         headers: { Authorization: `Bearer ${token}` }
       });
       setSettings(prev => ({ ...prev, ...response.data }));
+      setLoaded(true);
     } catch (err) {
       console.error('Error fetching settings:', err);
+      setLoaded(true);
     }
   }, [apiUrl, token]);
 
@@ -101,7 +104,9 @@ function EventSettings({ token, apiUrl, onSettingsChange }) {
   // WFD:  <callsign> <category><class> <section>  e.g. "W1AW 2O NNJ"
   // ARFD: <callsign> <category><class> <section>  e.g. "W1AW 2A NNJ"
   //       (structurally identical; class letters differ)
-  const exchangePreview = `${settings.club_callsign || '???'} ${settings.event_category}${settings.event_class} ${settings.club_section || '???'}`;
+  const exchangePreview = loaded
+    ? `${settings.club_callsign || '(callsign)'} ${settings.event_category}${settings.event_class} ${settings.club_section || '(section)'}`
+    : null;
 
   return (
     <div className="settings-section">
@@ -203,8 +208,9 @@ function EventSettings({ token, apiUrl, onSettingsChange }) {
       </div>
 
       <div className="exchange-preview">
-        <strong>Your Exchange:</strong> {exchangePreview}
-        {settings.club_grid && <span className="grid-info"> (Grid: {settings.club_grid})</span>}
+        <strong>Your Exchange:</strong>{' '}
+        {exchangePreview ?? <span style={{ color: 'var(--text-secondary)', fontStyle: 'italic' }}>Loading...</span>}
+        {loaded && settings.club_grid && <span className="grid-info"> (Grid: {settings.club_grid})</span>}
         <span className="exchange-mode-badge" style={{
           marginLeft: '0.75rem',
           fontSize: '0.75rem',
