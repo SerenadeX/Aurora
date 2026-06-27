@@ -25,6 +25,30 @@ const formatAdifTime = (date) => {
   return `${hours}${minutes}${seconds}`;
 };
 
+const frequencyToBand = (freqMhz) => {
+  const freq = parseFloat(freqMhz);
+  if (isNaN(freq)) return null;
+  if (freq >= 1.8 && freq <= 2.0) return '160M';
+  if (freq >= 3.5 && freq <= 4.0) return '80M';
+  if (freq >= 5.3 && freq <= 5.4) return '60M';
+  if (freq >= 7.0 && freq <= 7.3) return '40M';
+  if (freq >= 10.1 && freq <= 10.15) return '30M';
+  if (freq >= 14.0 && freq <= 14.35) return '20M';
+  if (freq >= 18.068 && freq <= 18.168) return '17M';
+  if (freq >= 21.0 && freq <= 21.45) return '15M';
+  if (freq >= 24.89 && freq <= 24.99) return '12M';
+  if (freq >= 28.0 && freq <= 29.7) return '10M';
+  if (freq >= 50.0 && freq <= 54.0) return '6M';
+  if (freq >= 144.0 && freq <= 148.0) return '2M';
+  if (freq >= 420.0 && freq <= 450.0) return '70CM';
+  return null;
+};
+
+const CONTEST_ID_MAP = {
+  'WFD':  'WINTER-FIELD-DAY',
+  'ARFD': 'ARRL-FIELD-DAY'
+};
+
 const contactToAdif = (contact) => {
   const fields = [];
   
@@ -32,11 +56,18 @@ const contactToAdif = (contact) => {
   fields.push(formatAdifField('QSO_DATE', formatAdifDate(contact.timestamp)));
   fields.push(formatAdifField('TIME_ON', formatAdifTime(contact.timestamp)));
   fields.push(formatAdifField('FREQ', contact.frequency));
+  const band = frequencyToBand(contact.frequency);
+  if (band) {
+    fields.push(formatAdifField('BAND', band));
+  }
   fields.push(formatAdifField('MODE', contact.mode));
   fields.push(formatAdifField('STATION_CALLSIGN', contact.station_callsign));
   fields.push(formatAdifField('OPERATOR', contact.operator_callsign));
   fields.push(formatAdifField('ARRL_SECT', contact.section));
   fields.push(formatAdifField('CLASS', contact.class));
+
+  const contestId = CONTEST_ID_MAP[contact.contest_type] || CONTEST_ID_MAP['WFD'];
+  fields.push(formatAdifField('CONTEST_ID', contestId));
   
   if (contact.contact_grid) {
     fields.push(formatAdifField('GRIDSQUARE', contact.contact_grid));
@@ -60,16 +91,28 @@ const contactToAdif = (contact) => {
 };
 
 const generateAdif = (contacts, settings = {}) => {
+  const eventType = settings.event_type || 'WFD';
+  const contestId = CONTEST_ID_MAP[eventType] || CONTEST_ID_MAP['WFD'];
+  const contestLabel = eventType === 'ARFD' ? 'ARRL Field Day' : 'Winter Field Day';
+
+  // Filter to only the active contest's contacts
+  const filtered = contacts.filter(c => {
+    const ct = c.contest_type || (/^\d+[ABCDEF]$/.test(c.class) ? 'ARFD' : 'WFD');
+    return ct === eventType;
+  });
+
   const header = [
-    'ADIF Export from Aurora Field Day Logger',
+    `ADIF Export from Aurora Field Day Logger — ${contestLabel}`,
+    `Contest: ${contestId}`,
     `Generated: ${new Date().toISOString()}`,
+    `Contacts: ${filtered.length}`,
     formatAdifField('ADIF_VER', '3.1.4'),
     formatAdifField('PROGRAMID', 'Aurora'),
     formatAdifField('PROGRAMVERSION', '1.0.0'),
     '<EOH>'
   ].join('\n');
   
-  const records = contacts.map(contactToAdif).join('\n');
+  const records = filtered.map(contactToAdif).join('\n');
   
   return `${header}\n\n${records}\n`;
 };

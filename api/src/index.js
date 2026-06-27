@@ -458,9 +458,11 @@ app.get('/api/admin/export', authenticateToken, requireAdmin, async (req, res) =
     settings.rows.forEach(row => { settingsObj[row.key] = row.value; });
     
     const adifContent = adifService.generateAdif(result.rows, settingsObj);
-    
+    const contestSuffix = settingsObj.event_type === 'ARFD' ? 'arfd' : 'wfd';
+    const dateStr = new Date().toISOString().split('T')[0];
+
     res.setHeader('Content-Type', 'text/plain');
-    res.setHeader('Content-Disposition', `attachment; filename="aurora_export_${new Date().toISOString().split('T')[0]}.adi"`);
+    res.setHeader('Content-Disposition', `attachment; filename="aurora_export_${contestSuffix}_${dateStr}.adi"`);
     res.send(adifContent);
   } catch (err) {
     console.error('Error exporting ADIF:', err);
@@ -569,7 +571,10 @@ const runAutoBackup = async () => {
     }
     
     const contacts = await pool.query('SELECT * FROM contacts ORDER BY timestamp ASC');
-    const adifContent = adifService.generateAdif(contacts.rows);
+    const settingsRows = await pool.query('SELECT key, value FROM settings');
+    const settingsObj = {};
+    settingsRows.rows.forEach(row => { settingsObj[row.key] = row.value; });
+    const adifContent = adifService.generateAdif(contacts.rows, settingsObj);
     const backup = await adifService.saveBackup(adifContent);
     
     lastBackupContactCount = currentCount;
