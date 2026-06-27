@@ -149,11 +149,15 @@ app.post('/api/contacts', authenticateToken, async (req, res) => {
     
     // Use provided timestamp or default to now
     const timestamp = time ? new Date(time) : new Date();
+
+    // Stamp contest_type from current settings
+    const settingsResult = await pool.query("SELECT value FROM settings WHERE key = 'event_type'");
+    const contestType = settingsResult.rows[0]?.value || 'WFD';
     
     const result = await pool.query(
       `INSERT INTO contacts 
-       (station_callsign, operator_callsign, contact_callsign, frequency, mode, class, section, contact_grid, contact_lat, contact_lon, contact_city, contact_state, timestamp)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+       (station_callsign, operator_callsign, contact_callsign, frequency, mode, class, section, contest_type, contact_grid, contact_lat, contact_lon, contact_city, contact_state, timestamp)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
        RETURNING *`,
       [
         stationCallsign,
@@ -163,6 +167,7 @@ app.post('/api/contacts', authenticateToken, async (req, res) => {
         mode.toUpperCase(),
         qsoClass.toUpperCase(),
         section.toUpperCase(),
+        contestType,
         contactGrid,
         contactLat,
         contactLon,

@@ -107,9 +107,15 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
 
   const isArfd = eventType === 'ARFD';
   const BANDS = isArfd ? ARFD_BANDS : WFD_BANDS;
+
+  // Only show contacts for the active contest on the dashboard
+  const activeContacts = useMemo(() => contacts.filter(c => {
+    const ct = c.contest_type || (/^\d+[ABCDEF]$/.test(c.class) ? 'ARFD' : 'WFD');
+    return ct === eventType;
+  }), [contacts, eventType]);
   
   const chartData = useMemo(() => {
-    if (!contacts.length) return { bands: [], sections: [], classes: [], operators: [], modes: [] };
+    if (!activeContacts.length) return { bands: [], sections: [], classes: [], operators: [], modes: [] };
     
     const bandCounts = {};
     const sectionCountsLocal = {};
@@ -117,7 +123,7 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
     const opCounts = {};
     const modeCounts = {};
     
-    contacts.forEach(c => {
+    activeContacts.forEach(c => {
       const band = getBandFromFreq(c.frequency, BANDS);
       bandCounts[band] = (bandCounts[band] || 0) + 1;
       sectionCountsLocal[c.section] = (sectionCountsLocal[c.section] || 0) + 1;
@@ -137,10 +143,10 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
       operators: toSorted(opCounts),
       modes: toSorted(modeCounts)
     };
-  }, [contacts]);
+  }, [activeContacts]);
   
   const contactMarkers = useMemo(() => {
-    return contacts
+    return activeContacts
       .filter(c => c.contact_lat && c.contact_lon)
       .map(c => ({
         callsign: c.contact_callsign,
@@ -150,11 +156,11 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
         city: c.contact_city,
         state: c.contact_state
       }));
-  }, [contacts]);
+  }, [activeContacts]);
 
   const autoDetected = useMemo(() => {
-    return isArfd ? detectArfdObjectives(contacts) : detectObjectives(contacts);
-  }, [contacts, isArfd]);
+    return isArfd ? detectArfdObjectives(activeContacts) : detectObjectives(activeContacts);
+  }, [activeContacts, isArfd]);
 
   const scoreData = useMemo(() => {
     if (isArfd) {
@@ -163,7 +169,7 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
         completed[id] = objectives[id]?.completed || autoDetected[id];
       });
       const youthCount = parseInt(objectives['youth_operators']?.notes, 10) || 0;
-      const arfd = calculateArfdScore(contacts, completed, youthCount);
+      const arfd = calculateArfdScore(activeContacts, completed, youthCount);
       return {
         qsoPoints: arfd.rawQsoPoints,
         // For the stat cards: show power multiplier and bonus points separately
@@ -180,7 +186,7 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
       completed[obj.id] = objectives[obj.id]?.completed || autoDetected[obj.id];
     });
     const multiplier = calculateObjectiveMultiplier(completed);
-    const qsoPoints = contacts.reduce((sum, c) => {
+    const qsoPoints = activeContacts.reduce((sum, c) => {
       const mode = c.mode?.toUpperCase();
       if (mode === 'CW' || ['RTTY', 'PSK31', 'OLIVIA', 'JS8', 'FT8', 'FT4'].includes(mode)) {
         return sum + 2;
@@ -194,7 +200,7 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
       bonusPoints: null,
       totalScore: qsoPoints * (multiplier + 1)
     };
-  }, [contacts, objectives, autoDetected, isArfd]);
+  }, [activeContacts, objectives, autoDetected, isArfd]);
   
   const [form, setForm] = useState({
     contactCallsign: '',
@@ -456,7 +462,7 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
             <ObjectivesTracker 
               token={token} 
               apiUrl={apiUrl} 
-              contacts={contacts}
+              contacts={activeContacts}
               isAdmin={user?.isAdmin}
               onUpdate={fetchObjectives}
               eventType={eventType}
@@ -663,7 +669,7 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
         <h2 className="card-title">Contact Map</h2>
         <div className="map-container">
           <ContactMap 
-            sectionCounts={sectionCounts} 
+            sectionCounts={Object.fromEntries(chartData.sections.map(s => [s.label, s.count]))}
             contactMarkers={contactMarkers}
             clubQth={settings.club_grid ? {
               ...gridToLatLon(settings.club_grid),
@@ -692,7 +698,7 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
       <div className="card">
         <h2 className="card-title">Recent Contacts</h2>
         <div className="contacts-list">
-          {contacts.map(contact => (
+          {activeContacts.map(contact => (
             <div 
               key={contact.id}
               className={`contact-row ${contact.id === newContactId ? 'new-contact-flash' : ''}`}

@@ -5,6 +5,7 @@ import LogList from './LogList';
 function LogView({ token, socket, apiUrl, user, eventType = 'WFD' }) {
   const [contacts, setContacts] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [contestFilter, setContestFilter] = useState(eventType);
 
   const fetchContacts = useCallback(async () => {
     try {
@@ -22,6 +23,11 @@ function LogView({ token, socket, apiUrl, user, eventType = 'WFD' }) {
   useEffect(() => {
     fetchContacts();
   }, [fetchContacts]);
+
+  // Keep selector in sync when the active contest changes externally
+  useEffect(() => {
+    setContestFilter(eventType);
+  }, [eventType]);
 
   useEffect(() => {
     if (socket) {
@@ -82,18 +88,42 @@ function LogView({ token, socket, apiUrl, user, eventType = 'WFD' }) {
     );
   }
 
+  const filteredContacts = contacts.filter(c => {
+    // Support contacts without contest_type (legacy) by inferring from class
+    const ct = c.contest_type || (/^\d+[ABCDEF]$/.test(c.class) ? 'ARFD' : 'WFD');
+    return ct === contestFilter;
+  });
+
   return (
     <main className="main-content" style={{ maxWidth: '1600px' }}>
       <div className="card">
-        <h2 className="card-title">Full Log ({contacts.length} contacts)</h2>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.75rem' }}>
+          <h2 className="card-title" style={{ margin: 0 }}>
+            Full Log ({filteredContacts.length} of {contacts.length} contacts)
+          </h2>
+          <div style={{ display: 'flex', gap: '0.5rem' }}>
+            <button
+              className={`btn btn-small ${contestFilter === 'WFD' ? '' : 'btn-secondary'}`}
+              onClick={() => setContestFilter('WFD')}
+            >
+              WFD ({contacts.filter(c => (c.contest_type || (/^\d+[ABCDEF]$/.test(c.class) ? 'ARFD' : 'WFD')) === 'WFD').length})
+            </button>
+            <button
+              className={`btn btn-small ${contestFilter === 'ARFD' ? '' : 'btn-secondary'}`}
+              onClick={() => setContestFilter('ARFD')}
+            >
+              ARRL FD ({contacts.filter(c => (c.contest_type || (/^\d+[ABCDEF]$/.test(c.class) ? 'ARFD' : 'WFD')) === 'ARFD').length})
+            </button>
+          </div>
+        </div>
         <LogList 
-          contacts={contacts}
+          contacts={filteredContacts}
           onEdit={handleEdit}
           onDelete={handleDelete}
           token={token}
           apiUrl={apiUrl}
           user={user}
-          eventType={eventType}
+          eventType={contestFilter}
         />
       </div>
     </main>

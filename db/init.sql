@@ -31,6 +31,7 @@ CREATE TABLE contacts (
     mode VARCHAR(20) NOT NULL,
     class VARCHAR(10) NOT NULL,
     section VARCHAR(10) NOT NULL,
+    contest_type VARCHAR(10) NOT NULL DEFAULT 'WFD',
     timestamp TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
     notes TEXT,
     -- Cached location data at time of contact
