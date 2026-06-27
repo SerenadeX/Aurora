@@ -11,7 +11,34 @@ const WFD_CLASS_REGEX = /^\d+[HIOM]$/;
 // ARFD class format: digit(s) + one of A/B/C/D/E/F  e.g. "2A", "1B"
 const ARFD_CLASS_REGEX = /^\d+[ABCDEF]$/;
 
-function detectDiscrepancies(contact, eventType = 'WFD') {
+// All known amateur bands with frequency ranges (MHz)
+const ALL_BANDS = [
+  { label: '160m', min: 1.8, max: 2.0 },
+  { label: '80m', min: 3.5, max: 4.0 },
+  { label: '40m', min: 7.0, max: 7.3 },
+  { label: '30m', min: 10.1, max: 10.15 },
+  { label: '20m', min: 14.0, max: 14.35 },
+  { label: '17m', min: 18.068, max: 18.168 },
+  { label: '15m', min: 21.0, max: 21.45 },
+  { label: '12m', min: 24.89, max: 24.99 },
+  { label: '10m', min: 28.0, max: 29.7 },
+  { label: '6m', min: 50.0, max: 54.0 },
+  { label: '2m', min: 144.0, max: 148.0 },
+  { label: '70cm', min: 420.0, max: 450.0 },
+];
+
+function getBandFromFreq(freq) {
+  const f = parseFloat(freq);
+  if (!f || f === 0) return 'SAT';
+  for (const band of ALL_BANDS) {
+    if (f >= band.min && f <= band.max) return band.label;
+  }
+  return 'Other';
+}
+
+const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
+
+function detectDiscrepancies(contact, eventType = 'WFD', allContacts = []) {
   const issues = [];
   
   if (!contact.contact_lat || !contact.contact_lon) {
@@ -46,6 +73,21 @@ function detectDiscrepancies(contact, eventType = 'WFD') {
   if (contact.contact_callsign && /^\s|\s$/.test(contact.contact_callsign)) {
     issues.push('callsign_whitespace');
   }
+
+  // Duplicate check: same callsign on the same band within 24 hours (excluding itself)
+  if (contact.contact_callsign && contact.frequency) {
+    const contactBand = getBandFromFreq(contact.frequency);
+    const contactTime = new Date(contact.timestamp).getTime();
+    const isDuplicate = allContacts.some(other => {
+      if (other.id === contact.id) return false;
+      if (other.contact_callsign !== contact.contact_callsign) return false;
+      if (getBandFromFreq(other.frequency) !== contactBand) return false;
+      return Math.abs(new Date(other.timestamp).getTime() - contactTime) < TWENTY_FOUR_HOURS_MS;
+    });
+    if (isDuplicate) {
+      issues.push('duplicate_callsign_band');
+    }
+  }
   
   return issues;
 }
@@ -62,7 +104,7 @@ function LogList({ contacts, onEdit, onDelete, token, apiUrl, user, eventType = 
   const contactsWithIssues = useMemo(() => {
     return contacts.map(contact => ({
       ...contact,
-      issues: detectDiscrepancies(contact, eventType)
+      issues: detectDiscrepancies(contact, eventType, contacts)
     }));
   }, [contacts, eventType]);
 
@@ -195,10 +237,20 @@ function LogList({ contacts, onEdit, onDelete, token, apiUrl, user, eventType = 
       zero_instead_of_O: '0 vs O',
       invalid_class_format: 'Bad Class',
       invalid_section: 'Bad Section',
-      callsign_whitespace: 'Whitespace'
+      callsign_whitespace: 'Whitespace',
+      duplicate_callsign_band: 'Dupe'
+    };
+    const titles = {
+      missing_location: 'No location data',
+      missing_grid: 'No grid square',
+      zero_instead_of_O: 'Possible zero instead of letter O in class',
+      invalid_class_format: 'Invalid class format',
+      invalid_section: 'Invalid ARRL section',
+      callsign_whitespace: 'Leading or trailing whitespace in callsign',
+      duplicate_callsign_band: 'Same callsign worked on this band within 24 hours'
     };
     return (
-      <span className="issue-tag" title={issue}>
+      <span className="issue-tag" title={titles[issue] || issue}>
         {labels[issue] || issue}
       </span>
     );
