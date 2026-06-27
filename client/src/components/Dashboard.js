@@ -216,6 +216,27 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
   const [error, setError] = useState('');
   const [lookupInfo, setLookupInfo] = useState(null);
   const [missingFields, setMissingFields] = useState([]);
+
+  const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
+
+  // Warn if the callsign in the form has already been worked on the same band within 24h
+  const duplicateWarning = useMemo(() => {
+    const callsign = form.contactCallsign?.trim().toUpperCase();
+    if (!callsign || callsign.length < 3 || !form.frequency) return null;
+    const formBand = getBandFromFreq(parseFloat(form.frequency), BANDS);
+    if (formBand === 'Other') return null;
+    const now = Date.now();
+    const prior = activeContacts.find(c => {
+      if (editingContact && c.id === editingContact.id) return false;
+      if (c.contact_callsign?.trim().toUpperCase() !== callsign) return false;
+      if (getBandFromFreq(parseFloat(c.frequency), BANDS) !== formBand) return false;
+      return Math.abs(now - new Date(c.timestamp).getTime()) < TWENTY_FOUR_HOURS_MS;
+    });
+    if (!prior) return null;
+    const d = new Date(prior.timestamp);
+    const timeStr = d.toISOString().replace('T', ' ').substring(0, 16) + 'Z';
+    return `Already worked ${callsign} on ${formBand} at ${timeStr}`;
+  }, [form.contactCallsign, form.frequency, activeContacts, editingContact, BANDS, TWENTY_FOUR_HOURS_MS]);
   
   const callsignInputRef = useRef(null);
   const lookupTimeoutRef = useRef(null);
@@ -556,6 +577,11 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
               {lookupInfo && (
                 <small style={{ color: 'var(--accent-aurora)', fontSize: '0.75rem' }}>
                   {lookupInfo.name} • {lookupInfo.grid_square || lookupInfo.state || lookupInfo.country}
+                </small>
+              )}
+              {duplicateWarning && (
+                <small style={{ color: 'var(--error)', fontSize: '0.75rem', display: 'block', marginTop: '2px' }}>
+                  Warning: {duplicateWarning}
                 </small>
               )}
             </div>
