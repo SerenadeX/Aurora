@@ -381,13 +381,9 @@ function LogList({ contacts, onEdit, onDelete, token, apiUrl, user, eventType = 
                         <IssueTag key={issue} issue={issue} />
                       ))}
                     </td>
-                    <td className="log-actions">
-                      {canEdit(contact) && (
-                        <>
-                          <button className="btn-icon" onClick={() => startEdit(contact)} title="Edit">✎</button>
-                          <button className="btn-icon delete" onClick={() => onDelete(contact.id)} title="Delete">✕</button>
-                        </>
-                      )}
+                    <td className="log-actions" style={{ width: '64px' }}>
+                      <button className="btn-icon" onClick={() => startEdit(contact)} title="Edit" style={{ visibility: canEdit(contact) ? 'visible' : 'hidden' }}>✎</button>
+                      <button className="btn-icon delete" onClick={() => onDelete(contact.id)} title="Delete" style={{ visibility: canEdit(contact) ? 'visible' : 'hidden' }}>✕</button>
                     </td>
                   </>
                 )}

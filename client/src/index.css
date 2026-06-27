@@ -1186,10 +1186,17 @@ input.invalid {
   gap: 0.25rem;
   align-items: center;
   white-space: nowrap;
+  width: 64px;
+  min-width: 64px;
 }
 
 .log-issues {
-  min-width: 60px;
+  min-width: 80px;
+}
+
+.log-table td.log-issues,
+.log-table td.log-actions {
+  vertical-align: middle;
 }
 
 .btn-icon.save {
