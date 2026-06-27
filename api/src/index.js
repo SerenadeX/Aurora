@@ -127,24 +127,28 @@ app.post('/api/contacts', authenticateToken, async (req, res) => {
   try {
     const lookup = await callsignLookup.lookup(pool, contactCallsign.toUpperCase());
     
-    let contactGrid = lookup?.grid_square || null;
-    let contactLat = lookup?.latitude || null;
-    let contactLon = lookup?.longitude || null;
     const contactCity = lookup?.city || null;
     const contactState = lookup?.state || null;
-    
-    // Use manually entered gridsquare if provided and we don't have one from lookup
-    if (gridsquare && !contactGrid) {
-      contactGrid = gridsquare.toUpperCase();
-    }
-    
-    // If we have grid but no lat/lon, convert grid to lat/lon
-    if (contactGrid && (!contactLat || !contactLon)) {
+
+    // Manually entered gridsquare takes priority; fall back to lookup value
+    let contactGrid = gridsquare
+      ? gridsquare.toUpperCase()
+      : (lookup?.grid_square || null);
+
+    // Derive lat/lon: if the user supplied a grid, always convert from that so
+    // the map pin matches the grid they entered. Otherwise use lookup coords.
+    let contactLat = null;
+    let contactLon = null;
+    if (contactGrid) {
       const coords = gridToLatLon(contactGrid);
       if (coords) {
         contactLat = coords.lat;
         contactLon = coords.lon;
       }
+    }
+    if (!contactLat || !contactLon) {
+      contactLat = lookup?.latitude || null;
+      contactLon = lookup?.longitude || null;
     }
     
     // Use provided timestamp or default to now
