@@ -1184,6 +1184,12 @@ input.invalid {
 .log-actions {
   display: flex;
   gap: 0.25rem;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.log-issues {
+  min-width: 60px;
 }
 
 .btn-icon.save {

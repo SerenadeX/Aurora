@@ -108,7 +108,7 @@ function EventSettings({ token, apiUrl, onSettingsChange }) {
       <h3 className="settings-title">Event Settings</h3>
 
       {/* Event type selector — top of form, affects everything below */}
-      <div className="settings-grid">
+      <div className="settings-grid" style={{ gridTemplateColumns: 'repeat(5, 1fr)' }}>
         <div className="form-group" style={{ gridColumn: '1 / -1' }}>
           <label>Contest / Event Type</label>
           <div style={{ display: 'flex', gap: '1rem', marginTop: '0.25rem' }}>
@@ -185,7 +185,7 @@ function EventSettings({ token, apiUrl, onSettingsChange }) {
         </div>
 
         <div className="form-group">
-          <label>Category (# of Transmitters)</label>
+          <label># of Transmitters</label>
           <select
             value={settings.event_category}
             onChange={(e) => handleChange('event_category', e.target.value)}
