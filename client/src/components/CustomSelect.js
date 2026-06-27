@@ -15,6 +15,7 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 function CustomSelect({ value, onChange, options, placeholder = 'Select...', className = '', disabled = false }) {
   const [open, setOpen] = useState(false);
   const [focusedIndex, setFocusedIndex] = useState(-1);
+  const [listStyle, setListStyle] = useState({});
   const containerRef = useRef(null);
   const listRef = useRef(null);
 
@@ -47,18 +48,30 @@ function CustomSelect({ value, onChange, options, placeholder = 'Select...', cla
     item?.scrollIntoView({ block: 'nearest' });
   }, [focusedIndex, open]);
 
+  // Compute fixed position from trigger rect whenever the list opens
+  const openList = useCallback(() => {
+    if (!containerRef.current) return;
+    const rect = containerRef.current.getBoundingClientRect();
+    setListStyle({
+      top: rect.bottom + 4,
+      left: rect.left,
+      width: rect.width,
+    });
+    setOpen(true);
+  }, []);
+
   const handleKeyDown = (e) => {
     if (disabled) return;
     switch (e.key) {
       case 'Enter':
       case ' ':
         e.preventDefault();
-        if (!open) { setOpen(true); setFocusedIndex(normalized.findIndex(o => String(o.value) === String(value))); }
+        if (!open) { openList(); setFocusedIndex(normalized.findIndex(o => String(o.value) === String(value))); }
         else if (focusedIndex >= 0) { onChange(normalized[focusedIndex].value); close(); }
         break;
       case 'ArrowDown':
         e.preventDefault();
-        if (!open) { setOpen(true); setFocusedIndex(0); }
+        if (!open) { openList(); setFocusedIndex(0); }
         else setFocusedIndex(i => Math.min(i + 1, normalized.length - 1));
         break;
       case 'ArrowUp':
@@ -91,7 +104,7 @@ function CustomSelect({ value, onChange, options, placeholder = 'Select...', cla
         aria-expanded={open}
         aria-haspopup="listbox"
         tabIndex={disabled ? -1 : 0}
-        onClick={() => { if (!disabled) { setOpen(o => !o); setFocusedIndex(normalized.findIndex(o => String(o.value) === String(value))); } }}
+        onClick={() => { if (!disabled) { if (open) { close(); } else { openList(); setFocusedIndex(normalized.findIndex(o => String(o.value) === String(value))); } } }}
         onKeyDown={handleKeyDown}
       >
         <span className="custom-select-value">{selectedLabel}</span>
@@ -106,6 +119,7 @@ function CustomSelect({ value, onChange, options, placeholder = 'Select...', cla
           ref={listRef}
           className="custom-select-list"
           role="listbox"
+          style={listStyle}
         >
           {normalized.map((opt, i) => (
             <li
