@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
 import LogList from './LogList';
 
-function LogView({ token, socket, apiUrl, user }) {
+function LogView({ token, socket, apiUrl, user, eventType = 'WFD' }) {
   const [contacts, setContacts] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -93,6 +93,7 @@ function LogView({ token, socket, apiUrl, user }) {
           token={token}
           apiUrl={apiUrl}
           user={user}
+          eventType={eventType}
         />
       </div>
     </main>

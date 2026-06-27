@@ -3,9 +3,14 @@ import ARRL_SECTIONS from '../data/arrlSections';
 
 const VALID_SECTIONS = Object.keys(ARRL_SECTIONS);
 
-const MODES = ['SSB', 'CW', 'FM', 'AM', 'RTTY', 'PSK31', 'OLIVIA', 'JS8', 'PACKET', 'SSTV'];
+const MODES = ['SSB', 'CW', 'FM', 'AM', 'FT8', 'FT4', 'RTTY', 'PSK31', 'OLIVIA', 'JS8', 'PACKET', 'SSTV', 'SAT'];
 
-function detectDiscrepancies(contact) {
+// WFD class format: digit(s) + one of H/I/O/M  e.g. "1O", "2I"
+const WFD_CLASS_REGEX = /^\d+[HIOM]$/;
+// ARFD class format: digit(s) + one of A/B/C/D/E/F  e.g. "2A", "1B"
+const ARFD_CLASS_REGEX = /^\d+[ABCDEF]$/;
+
+function detectDiscrepancies(contact, eventType = 'WFD') {
   const issues = [];
   
   if (!contact.contact_lat || !contact.contact_lon) {
@@ -15,13 +20,22 @@ function detectDiscrepancies(contact) {
   if (!contact.contact_grid) {
     issues.push('missing_grid');
   }
-  
-  if (contact.class && /[0]/.test(contact.class) && !/O/.test(contact.class)) {
-    issues.push('zero_instead_of_O');
-  }
-  
-  if (contact.class && /^[A-Z]/.test(contact.class)) {
-    issues.push('invalid_class_format');
+
+  if (contact.class) {
+    if (eventType === 'ARFD') {
+      // ARFD: expect e.g. "2A". Flag if it doesn't match.
+      if (!ARFD_CLASS_REGEX.test(contact.class)) {
+        issues.push('invalid_class_format');
+      }
+    } else {
+      // WFD: expect e.g. "1O". Flag common typo of 0 for O.
+      if (/0/.test(contact.class) && !/O/.test(contact.class)) {
+        issues.push('zero_instead_of_O');
+      }
+      if (!WFD_CLASS_REGEX.test(contact.class)) {
+        issues.push('invalid_class_format');
+      }
+    }
   }
   
   if (contact.section && !VALID_SECTIONS.includes(contact.section) && contact.section !== 'DX') {
@@ -35,7 +49,7 @@ function detectDiscrepancies(contact) {
   return issues;
 }
 
-function LogList({ contacts, onEdit, onDelete, token, apiUrl, user }) {
+function LogList({ contacts, onEdit, onDelete, token, apiUrl, user, eventType = 'WFD' }) {
   const [sortField, setSortField] = useState('timestamp');
   const [sortDirection, setSortDirection] = useState('desc');
   const [filterText, setFilterText] = useState('');
@@ -47,9 +61,9 @@ function LogList({ contacts, onEdit, onDelete, token, apiUrl, user }) {
   const contactsWithIssues = useMemo(() => {
     return contacts.map(contact => ({
       ...contact,
-      issues: detectDiscrepancies(contact)
+      issues: detectDiscrepancies(contact, eventType)
     }));
-  }, [contacts]);
+  }, [contacts, eventType]);
 
   const filteredAndSorted = useMemo(() => {
     let result = [...contactsWithIssues];
