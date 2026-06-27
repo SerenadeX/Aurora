@@ -44,6 +44,9 @@ function EventSettings({ token, apiUrl, onSettingsChange }) {
   const [loaded, setLoaded] = useState(false);
   const [geolocating, setGeolocating] = useState(false);
   const [geoError, setGeoError] = useState('');
+  const [showManualCoords, setShowManualCoords] = useState(false);
+  const [manualLat, setManualLat] = useState('');
+  const [manualLon, setManualLon] = useState('');
 
   const fetchSettings = useCallback(async () => {
     try {
@@ -129,15 +132,16 @@ function EventSettings({ token, apiUrl, onSettingsChange }) {
       },
       (err) => {
         if (err.code === 1) {
-          setGeoError('Location access denied — check browser site permissions.');
+          setGeoError('Location denied — check browser and macOS System Settings → Privacy → Location Services.');
         } else if (err.code === 3) {
-          setGeoError('Location timed out. Try again.');
+          setGeoError('Location timed out.');
         } else {
           setGeoError(`Location unavailable: ${err.message}`);
         }
+        setShowManualCoords(true);
         setGeolocating(false);
       },
-      { enableHighAccuracy: true, timeout: 10000 }
+      { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 }
     );
   };
 
