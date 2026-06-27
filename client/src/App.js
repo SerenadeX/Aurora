@@ -2,6 +2,22 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import { io } from 'socket.io-client';
 import axios from 'axios';
+
+// Global axios interceptor: auto-clear stale token on 401/403
+axios.interceptors.response.use(
+  res => res,
+  err => {
+    if (err.response?.status === 401 || err.response?.status === 403) {
+      // Only clear if we actually have a token stored (avoid loop on login page)
+      if (localStorage.getItem('aurora_token')) {
+        localStorage.removeItem('aurora_token');
+        localStorage.removeItem('aurora_user');
+        window.location.reload();
+      }
+    }
+    return Promise.reject(err);
+  }
+);
 import Login from './components/Login';
 import Dashboard from './components/Dashboard';
 import Admin from './components/Admin';
