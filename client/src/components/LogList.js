@@ -248,16 +248,16 @@ function LogList({ contacts, onEdit, onDelete, token, apiUrl, user, eventType = 
       <div className="log-table-container">
         <table className="log-table" style={{ tableLayout: 'fixed', width: '100%' }}>
           <colgroup>
-            <col style={{ width: '160px' }} />{/* Time */}
-            <col style={{ width: '110px' }} />{/* Callsign */}
-            <col style={{ width: '80px' }} />{/* Freq */}
-            <col style={{ width: '70px' }} />{/* Mode */}
-            <col style={{ width: '70px' }} />{/* Class */}
-            <col style={{ width: '80px' }} />{/* Section */}
-            <col style={{ width: '70px' }} />{/* Grid */}
-            <col style={{ width: '100px' }} />{/* Operator */}
-            <col style={{ width: '120px' }} />{/* Issues */}
-            <col style={{ width: '70px' }} />{/* Actions */}
+            <col style={{ width: '14%' }} />{/* Time */}
+            <col style={{ width: '12%' }} />{/* Callsign */}
+            <col style={{ width: '8%' }} />{/* Freq */}
+            <col style={{ width: '7%' }} />{/* Mode */}
+            <col style={{ width: '7%' }} />{/* Class */}
+            <col style={{ width: '8%' }} />{/* Section */}
+            <col style={{ width: '7%' }} />{/* Grid */}
+            <col style={{ width: '10%' }} />{/* Operator */}
+            <col style={{ width: '17%' }} />{/* Issues */}
+            <col style={{ width: '70px' }} />{/* Actions — fixed, never collapses */}
           </colgroup>
           <thead>
             <tr>
