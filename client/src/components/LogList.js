@@ -246,7 +246,19 @@ function LogList({ contacts, onEdit, onDelete, token, apiUrl, user, eventType = 
       </div>
 
       <div className="log-table-container">
-        <table className="log-table">
+        <table className="log-table" style={{ tableLayout: 'fixed', width: '100%' }}>
+          <colgroup>
+            <col style={{ width: '160px' }} />{/* Time */}
+            <col style={{ width: '110px' }} />{/* Callsign */}
+            <col style={{ width: '80px' }} />{/* Freq */}
+            <col style={{ width: '70px' }} />{/* Mode */}
+            <col style={{ width: '70px' }} />{/* Class */}
+            <col style={{ width: '80px' }} />{/* Section */}
+            <col style={{ width: '70px' }} />{/* Grid */}
+            <col style={{ width: '100px' }} />{/* Operator */}
+            <col style={{ width: '120px' }} />{/* Issues */}
+            <col style={{ width: '70px' }} />{/* Actions */}
+          </colgroup>
           <thead>
             <tr>
               <SortHeader field="timestamp" label="Time (UTC)" />

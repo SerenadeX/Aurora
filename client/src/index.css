@@ -1135,6 +1135,9 @@ input.invalid {
   padding: 0.5rem;
   border-bottom: 1px solid var(--border-color);
   vertical-align: middle;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .log-table tr:hover {
