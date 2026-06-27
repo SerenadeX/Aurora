@@ -31,7 +31,7 @@ function assignColorsToSections(workedSections) {
   return assignments;
 }
 
-function SectionLabels({ sectionCounts, sectionCenters, colorAssignments, sectionBounds }) {
+function SectionLabels({ sectionCounts, sectionCenters, colorAssignments, sectionBounds, isDark }) {
   const map = useMap();
   const markersRef = useRef([]);
   const paneCreated = useRef(false);
@@ -66,10 +66,12 @@ function SectionLabels({ sectionCounts, sectionCenters, colorAssignments, sectio
       const center = sectionCenters[section];
       const color = SECTION_COLORS[colorAssignments[section] % SECTION_COLORS.length];
       
+      const labelBg = isDark ? 'rgba(15, 23, 42, 0.95)' : 'rgba(255, 255, 255, 0.95)';
+      const labelShadow = isDark ? '0 2px 8px rgba(0,0,0,0.5)' : '0 2px 8px rgba(0,0,0,0.15)';
       const icon = L.divIcon({
         className: 'section-label',
         html: `<div style="
-          background: rgba(15, 23, 42, 0.95);
+          background: ${labelBg};
           color: ${color};
           padding: 6px 10px;
           border-radius: 6px;
@@ -78,7 +80,7 @@ function SectionLabels({ sectionCounts, sectionCenters, colorAssignments, sectio
           text-align: center;
           white-space: nowrap;
           border: 2px solid ${color};
-          box-shadow: 0 2px 8px rgba(0,0,0,0.5);
+          box-shadow: ${labelShadow};
           pointer-events: none;
         ">
           <div style="font-size: 11px; opacity: 0.9;">${section}</div>
@@ -632,6 +634,7 @@ function ContactMap({ sectionCounts, contactMarkers = [], clubQth = null }) {
             sectionCenters={sectionCenters}
             colorAssignments={colorAssignments}
             sectionBounds={sectionBounds}
+            isDark={isDark}
           />
           <ContactMarkers markers={contactMarkers} clubQth={clubQth} />
           <MapAutoZoom markers={contactMarkers} clubQth={clubQth} />
