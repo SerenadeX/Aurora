@@ -3,6 +3,7 @@ import axios from 'axios';
 import ContactMap from './ContactMap';
 import ObjectivesTracker from './ObjectivesTracker';
 import { WFD_OBJECTIVES, detectObjectives, calculateObjectiveMultiplier } from '../data/wfdObjectives';
+import CustomSelect from './CustomSelect';
 import { detectArfdObjectives, calculateArfdScore } from '../data/arfdObjectives';
 
 // Modes available for both contests. FT8/FT4 added for ARRD digital ops; SAT for ARFD satellite QSOs.
@@ -573,14 +574,11 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
             
             <div className="form-group">
               <label>Mode</label>
-              <select
+              <CustomSelect
                 value={form.mode}
-                onChange={(e) => setForm(prev => ({ ...prev, mode: e.target.value }))}
-              >
-                {MODES.map(mode => (
-                  <option key={mode} value={mode}>{mode}</option>
-                ))}
-              </select>
+                onChange={(val) => setForm(prev => ({ ...prev, mode: val }))}
+                options={MODES}
+              />
             </div>
             
             <div className="form-group">
@@ -630,14 +628,13 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
               />
             </div>
             
-            <div className="form-group" style={{ minWidth: '200px' }}>
+            <div className="form-group">
               <label>Date/Time (UTC)</label>
               <input
                 type="datetime-local"
                 value={form.time}
                 onChange={(e) => setForm(prev => ({ ...prev, time: e.target.value }))}
                 autoComplete="off"
-                style={{ width: '100%' }}
               />
             </div>
           </div>

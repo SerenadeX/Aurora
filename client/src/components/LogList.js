@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import ARRL_SECTIONS from '../data/arrlSections';
+import CustomSelect from './CustomSelect';
 
 const VALID_SECTIONS = Object.keys(ARRL_SECTIONS);
 
@@ -207,19 +208,21 @@ function LogList({ contacts, onEdit, onDelete, token, apiUrl, user, eventType = 
     <div className="log-list">
       <div className="log-list-controls">
         <div className="log-list-filters">
-          <select 
-            value={filterField} 
-            onChange={(e) => setFilterField(e.target.value)}
-            className="log-filter-select"
-          >
-            <option value="all">All Fields</option>
-            <option value="contact_callsign">Callsign</option>
-            <option value="section">Section</option>
-            <option value="class">Class</option>
-            <option value="mode">Mode</option>
-            <option value="operator_callsign">Operator</option>
-            <option value="contact_grid">Grid</option>
-          </select>
+          <div style={{ width: '130px' }}>
+            <CustomSelect
+              value={filterField}
+              onChange={setFilterField}
+              options={[
+                { value: 'all', label: 'All Fields' },
+                { value: 'contact_callsign', label: 'Callsign' },
+                { value: 'section', label: 'Section' },
+                { value: 'class', label: 'Class' },
+                { value: 'mode', label: 'Mode' },
+                { value: 'operator_callsign', label: 'Operator' },
+                { value: 'contact_grid', label: 'Grid' },
+              ]}
+            />
+          </div>
           <input
             type="text"
             placeholder="Filter..."
@@ -295,13 +298,13 @@ function LogList({ contacts, onEdit, onDelete, token, apiUrl, user, eventType = 
                       />
                     </td>
                     <td>
-                      <select
-                        value={editForm.mode}
-                        onChange={(e) => setEditForm(prev => ({ ...prev, mode: e.target.value }))}
-                        className="log-edit-input"
-                      >
-                        {MODES.map(m => <option key={m} value={m}>{m}</option>)}
-                      </select>
+                      <div className="custom-select-sm">
+                        <CustomSelect
+                          value={editForm.mode}
+                          onChange={(val) => setEditForm(prev => ({ ...prev, mode: val }))}
+                          options={MODES}
+                        />
+                      </div>
                     </td>
                     <td>
                       <input

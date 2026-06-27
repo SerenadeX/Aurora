@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
 import { ARFD_CLASSES } from '../data/arfdObjectives';
+import CustomSelect from './CustomSelect';
 
 const WFD_CLASSES = [
   { value: 'H', label: 'H - Home Station' },
@@ -179,28 +180,21 @@ function EventSettings({ token, apiUrl, onSettingsChange }) {
 
         <div className="form-group">
           <label>Event Class</label>
-          <select
+          <CustomSelect
             value={settings.event_class}
-            onChange={(e) => handleClassChange(e.target.value)}
-          >
-            {classes.map(c => (
-              <option key={c.value} value={c.value}>{c.label}</option>
-            ))}
-          </select>
+            onChange={handleClassChange}
+            options={classes.map(c => ({ value: c.value, label: c.label }))}
+          />
         </div>
 
         <div className="form-group">
           <label># of Transmitters</label>
-          <select
-            value={settings.event_category}
-            onChange={(e) => handleChange('event_category', e.target.value)}
+          <CustomSelect
+            value={String(settings.event_category)}
+            onChange={(val) => handleChange('event_category', val)}
+            options={[1,2,3,4,5,6,7,8,9,10].map(n => ({ value: String(n), label: String(n) }))}
             disabled={!multiTxAllowed}
-            title={!multiTxAllowed ? 'This ARRL FD class only allows 1 transmitter' : ''}
-          >
-            {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => (
-              <option key={n} value={n}>{n}</option>
-            ))}
-          </select>
+          />
           {!multiTxAllowed && (
             <small className="info-text">Class {settings.event_class} is limited to 1 transmitter</small>
           )}
