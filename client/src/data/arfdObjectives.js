@@ -4,12 +4,12 @@
 // ARFD operating classes (transmitter count + class letter)
 // Classes B-F are always single transmitter, so transmitter count is locked to 1 for those.
 export const ARFD_CLASSES = [
-  { value: 'A', label: 'A - Club/Group (outdoors, emergency power optional)', multiTx: true },
-  { value: 'B', label: 'B - One or two person portable', multiTx: false },
-  { value: 'C', label: 'C - Mobile', multiTx: false },
-  { value: 'D', label: 'D - Home station (commercial power)', multiTx: false },
-  { value: 'E', label: 'E - Home station (emergency power)', multiTx: false },
-  { value: 'F', label: 'F - Emergency Operations Center', multiTx: false }
+  { value: 'A', label: 'A - Club/Group', sublabel: 'A - Club/Group (outdoors, emergency power optional)', multiTx: true },
+  { value: 'B', label: 'B - Portable', sublabel: 'B - One or two person portable', multiTx: false },
+  { value: 'C', label: 'C - Mobile', sublabel: 'C - Mobile', multiTx: false },
+  { value: 'D', label: 'D - Home (commercial)', sublabel: 'D - Home station (commercial power)', multiTx: false },
+  { value: 'E', label: 'E - Home (emerg. power)', sublabel: 'E - Home station (emergency power)', multiTx: false },
+  { value: 'F', label: 'F - EOC', sublabel: 'F - Emergency Operations Center', multiTx: false }
 ];
 
 // ARFD bonus objectives.

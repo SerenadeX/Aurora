@@ -149,7 +149,7 @@ function CustomSelect({ value, onChange, options, placeholder = 'Select...', cla
               onMouseDown={(e) => { e.preventDefault(); handleSelect(opt.value); }}
               onMouseEnter={() => setFocusedIndex(i)}
             >
-              {opt.label}
+              {opt.sublabel || opt.label}
             </li>
           ))}
         </ul>,
