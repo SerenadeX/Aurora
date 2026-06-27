@@ -2,6 +2,11 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import { io } from 'socket.io-client';
 import axios from 'axios';
+import Login from './components/Login';
+import Dashboard from './components/Dashboard';
+import Admin from './components/Admin';
+import MapView from './components/MapView';
+import LogView from './components/LogView';
 
 // Global axios interceptor: auto-clear stale token on 401/403
 axios.interceptors.response.use(
@@ -18,11 +23,6 @@ axios.interceptors.response.use(
     return Promise.reject(err);
   }
 );
-import Login from './components/Login';
-import Dashboard from './components/Dashboard';
-import Admin from './components/Admin';
-import MapView from './components/MapView';
-import LogView from './components/LogView';
 
 const getApiUrl = () => {
   if (process.env.REACT_APP_API_URL) return process.env.REACT_APP_API_URL;

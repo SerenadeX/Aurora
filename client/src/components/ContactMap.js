@@ -1,4 +1,9 @@
 import React, { useMemo, useEffect, useState, useRef, useCallback, useSyncExternalStore } from 'react';
+import { MapContainer, TileLayer, GeoJSON, useMap } from 'react-leaflet';
+import L from 'leaflet';
+import dissolve from '@turf/dissolve';
+import { featureCollection } from '@turf/helpers';
+import ARRL_SECTIONS, { getCountySection, getStateSection, getCanadaSection, getCountrySection, SPLIT_STATES } from '../data/arrlSections';
 
 // Reactive system color scheme detection
 const darkModeQuery = window.matchMedia('(prefers-color-scheme: dark)');
@@ -9,11 +14,6 @@ function subscribeDarkMode(cb) {
 function useIsDarkMode() {
   return useSyncExternalStore(subscribeDarkMode, () => darkModeQuery.matches);
 }
-import { MapContainer, TileLayer, GeoJSON, useMap } from 'react-leaflet';
-import L from 'leaflet';
-import dissolve from '@turf/dissolve';
-import { featureCollection } from '@turf/helpers';
-import ARRL_SECTIONS, { getCountySection, getStateSection, getCanadaSection, getCountrySection, SPLIT_STATES } from '../data/arrlSections';
 
 const SECTION_COLORS = [
   '#5eadb8', '#6ba88f', '#8a7ab3', '#b8855e', 

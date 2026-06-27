@@ -44,9 +44,6 @@ function EventSettings({ token, apiUrl, onSettingsChange }) {
   const [loaded, setLoaded] = useState(false);
   const [geolocating, setGeolocating] = useState(false);
   const [geoError, setGeoError] = useState('');
-  const [showManualCoords, setShowManualCoords] = useState(false);
-  const [manualLat, setManualLat] = useState('');
-  const [manualLon, setManualLon] = useState('');
 
   const fetchSettings = useCallback(async () => {
     try {
@@ -138,7 +135,6 @@ function EventSettings({ token, apiUrl, onSettingsChange }) {
         } else {
           setGeoError(`Location unavailable: ${err.message}`);
         }
-        setShowManualCoords(true);
         setGeolocating(false);
       },
       { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 }

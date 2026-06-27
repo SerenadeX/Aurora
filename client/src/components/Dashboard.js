@@ -101,7 +101,7 @@ function BarChart({ data, title, color = 'var(--accent-primary)' }) {
 function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjectives, eventType = 'WFD', onEventTypeChange }) {
   const [contacts, setContacts] = useState([]);
   const [stats, setStats] = useState({ total_contacts: 0, unique_callsigns: 0, unique_sections: 0, modes_used: 0 });
-  const [sectionCounts, setSectionCounts] = useState({});
+  const [, setSectionCounts] = useState({});
   const [newContactId, setNewContactId] = useState(null);
   const [objectives, setObjectives] = useState({});
   const [settings, setSettings] = useState({ club_grid: '', club_section: '', event_class: 'O', event_category: '1', event_type: 'WFD' });
@@ -144,7 +144,7 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
       operators: toSorted(opCounts),
       modes: toSorted(modeCounts)
     };
-  }, [activeContacts]);
+  }, [activeContacts, BANDS]);
   
   const contactMarkers = useMemo(() => {
     return activeContacts
