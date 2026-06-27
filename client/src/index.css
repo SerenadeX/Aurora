@@ -1185,12 +1185,12 @@ input.invalid {
 }
 
 .log-actions {
-  display: flex;
-  gap: 0.25rem;
-  align-items: center;
   white-space: nowrap;
-  width: 64px;
-  min-width: 64px;
+  text-align: left;
+}
+
+.log-actions .btn-icon {
+  margin-right: 0.25rem;
 }
 
 .log-issues {
