@@ -177,7 +177,7 @@ function EventSettings({ token, apiUrl, onSettingsChange }) {
       </div>
 
       {/* Event type selector — top of form, affects everything below */}
-      <div className="settings-grid" style={{ gridTemplateColumns: 'repeat(5, 1fr)' }}>
+      <div className="settings-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))' }}>
         <div className="form-group" style={{ gridColumn: '1 / -1' }}>
           <label>Contest / Event Type</label>
           <div style={{ display: 'flex', gap: '1rem', marginTop: '0.25rem' }}>
@@ -246,7 +246,7 @@ function EventSettings({ token, apiUrl, onSettingsChange }) {
           <CustomSelect
             value={settings.event_class}
             onChange={handleClassChange}
-            options={classes.map(c => ({ value: c.value, label: c.label }))}
+            options={classes.map(c => ({ value: c.value, label: c.label, sublabel: c.sublabel }))}
           />
         </div>
 
