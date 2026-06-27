@@ -202,7 +202,9 @@ function AppContent() {
           <LogView token={token} socket={socket} apiUrl={API_URL} user={user} eventType={eventType} />
         } />
         <Route path="/admin" element={
-          user.isAdmin ? <Admin token={token} apiUrl={API_URL} /> : <Navigate to="/" />
+          user.isAdmin 
+            ? <Admin token={token} apiUrl={API_URL} onSettingsChange={(s) => { if (s.event_type) setEventType(s.event_type); }} />
+            : <Navigate to="/" />
         } />
         <Route path="/objectives" element={
           <Dashboard 
