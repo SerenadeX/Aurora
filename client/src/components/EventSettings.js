@@ -10,6 +10,26 @@ const WFD_CLASSES = [
   { value: 'M', label: 'M - Mobile Station' }
 ];
 
+function latLonToGrid(lat, lon) {
+  // Maidenhead locator to 6-character precision
+  const adjLon = lon + 180;
+  const adjLat = lat + 90;
+  const fieldLon = Math.floor(adjLon / 20);
+  const fieldLat = Math.floor(adjLat / 10);
+  const squareLon = Math.floor((adjLon % 20) / 2);
+  const squareLat = Math.floor(adjLat % 10);
+  const subLon = Math.floor(((adjLon % 20) % 2) / (2 / 24));
+  const subLat = Math.floor((adjLat % 1) / (1 / 24));
+  return (
+    String.fromCharCode(65 + fieldLon) +
+    String.fromCharCode(65 + fieldLat) +
+    squareLon +
+    squareLat +
+    String.fromCharCode(97 + subLon) +
+    String.fromCharCode(97 + subLat)
+  );
+}
+
 function EventSettings({ token, apiUrl, onSettingsChange }) {
   const [settings, setSettings] = useState({
     club_callsign: '',
@@ -22,6 +42,8 @@ function EventSettings({ token, apiUrl, onSettingsChange }) {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
   const [loaded, setLoaded] = useState(false);
+  const [geolocating, setGeolocating] = useState(false);
+  const [geoError, setGeoError] = useState('');
 
   const fetchSettings = useCallback(async () => {
     try {
@@ -92,6 +114,27 @@ function EventSettings({ token, apiUrl, onSettingsChange }) {
     }
   };
 
+  const handleGeolocate = () => {
+    if (!navigator.geolocation) {
+      setGeoError('Geolocation is not supported by this browser.');
+      return;
+    }
+    setGeolocating(true);
+    setGeoError('');
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const grid = latLonToGrid(pos.coords.latitude, pos.coords.longitude);
+        handleChange('club_grid', grid);
+        setGeolocating(false);
+      },
+      (err) => {
+        setGeoError(`Location error: ${err.message}`);
+        setGeolocating(false);
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  };
+
   const validateGrid = (grid) => {
     const gridRegex = /^[A-R]{2}[0-9]{2}([a-x]{2})?$/i;
     return grid === '' || gridRegex.test(grid);
@@ -111,7 +154,21 @@ function EventSettings({ token, apiUrl, onSettingsChange }) {
 
   return (
     <div className="settings-section">
-      <h3 className="settings-title">Event Settings</h3>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem' }}>
+        <h3 className="settings-title" style={{ margin: 0 }}>Event Settings</h3>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          {geoError && <small className="error-text">{geoError}</small>}
+          <button
+            type="button"
+            className="btn btn-secondary btn-small"
+            onClick={handleGeolocate}
+            disabled={geolocating}
+            title="Auto-fill grid square from your current location"
+          >
+            {geolocating ? 'Locating...' : 'Use My Location'}
+          </button>
+        </div>
+      </div>
 
       {/* Event type selector — top of form, affects everything below */}
       <div className="settings-grid" style={{ gridTemplateColumns: 'repeat(5, 1fr)' }}>
