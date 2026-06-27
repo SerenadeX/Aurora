@@ -1,4 +1,14 @@
-import React, { useMemo, useEffect, useState, useRef, useCallback } from 'react';
+import React, { useMemo, useEffect, useState, useRef, useCallback, useSyncExternalStore } from 'react';
+
+// Reactive system color scheme detection
+const darkModeQuery = window.matchMedia('(prefers-color-scheme: dark)');
+function subscribeDarkMode(cb) {
+  darkModeQuery.addEventListener('change', cb);
+  return () => darkModeQuery.removeEventListener('change', cb);
+}
+function useIsDarkMode() {
+  return useSyncExternalStore(subscribeDarkMode, () => darkModeQuery.matches);
+}
 import { MapContainer, TileLayer, GeoJSON, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import dissolve from '@turf/dissolve';
@@ -277,6 +287,7 @@ function ContactMarkers({ markers, clubQth }) {
 }
 
 function ContactMap({ sectionCounts, contactMarkers = [], clubQth = null }) {
+  const isDark = useIsDarkMode();
   const [countyData, setCountyData] = useState(null);
   const [stateData, setStateData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -590,8 +601,12 @@ function ContactMap({ sectionCounts, contactMarkers = [], clubQth = null }) {
       scrollWheelZoom={true}
     >
       <TileLayer
-        attribution='&copy; OpenStreetMap'
-        url="https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png"
+        key={isDark ? 'dark' : 'light'}
+        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/">CARTO</a>'
+        url={isDark
+          ? "https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png"
+          : "https://{s}.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}{r}.png"
+        }
       />
       {processedGeoData && (
         <GeoJSON 

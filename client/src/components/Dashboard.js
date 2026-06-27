@@ -202,16 +202,23 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
     mode: 'SSB',
     class: '',
     section: '',
-    time: '',
+    time: new Date().toISOString().slice(0, 16),
     gridsquare: ''
   });
   const [editingContact, setEditingContact] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [lookupInfo, setLookupInfo] = useState(null);
+  const [missingFields, setMissingFields] = useState([]);
   
   const callsignInputRef = useRef(null);
   const lookupTimeoutRef = useRef(null);
+
+  const nowUtc = () => {
+    const now = new Date();
+    // Format as "YYYY-MM-DDTHH:MM" for datetime-local input (UTC)
+    return now.toISOString().slice(0, 16);
+  };
 
   const fetchContacts = useCallback(async () => {
     try {
@@ -351,6 +358,16 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+
+    // Client-side required field validation
+    const required = ['contactCallsign', 'frequency', 'mode', 'class', 'section'];
+    const missing = required.filter(f => !form[f]?.toString().trim());
+    if (missing.length > 0) {
+      setMissingFields(missing);
+      setError('Please fill in all required fields.');
+      return;
+    }
+    setMissingFields([]);
     setSubmitting(true);
 
     try {
@@ -371,7 +388,7 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
         mode: form.mode,
         class: '',
         section: '',
-        time: '',
+        time: nowUtc(),
         gridsquare: ''
       });
       setLookupInfo(null);
@@ -521,12 +538,13 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
                 ref={callsignInputRef}
                 type="text"
                 value={form.contactCallsign}
-                onChange={(e) => handleCallsignChange(e.target.value)}
+                onChange={(e) => { handleCallsignChange(e.target.value); setMissingFields(p => p.filter(f => f !== 'contactCallsign')); }}
                 placeholder="W1AW"
                 autoComplete="off"
                 autoCorrect="off"
                 autoCapitalize="characters"
                 style={{ textTransform: 'uppercase' }}
+                className={missingFields.includes('contactCallsign') ? 'invalid' : ''}
               />
               {lookupInfo && (
                 <small style={{ color: 'var(--accent-aurora)', fontSize: '0.75rem' }}>
@@ -541,8 +559,9 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
                 type="number"
                 step="0.001"
                 value={form.frequency}
-                onChange={(e) => setForm(prev => ({ ...prev, frequency: e.target.value }))}
+                onChange={(e) => { setForm(prev => ({ ...prev, frequency: e.target.value })); setMissingFields(p => p.filter(f => f !== 'frequency')); }}
                 placeholder="14.250"
+                className={missingFields.includes('frequency') ? 'invalid' : ''}
               />
             </div>
             
@@ -563,13 +582,14 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
               <input
                 type="text"
                 value={form.class}
-                onChange={(e) => setForm(prev => ({ ...prev, class: e.target.value.toUpperCase() }))}
+                onChange={(e) => { setForm(prev => ({ ...prev, class: e.target.value.toUpperCase() })); setMissingFields(p => p.filter(f => f !== 'class')); }}
                 placeholder={isArfd ? '2A' : '1O'}
                 maxLength="4"
                 autoComplete="off"
                 autoCorrect="off"
                 autoCapitalize="characters"
                 style={{ textTransform: 'uppercase' }}
+                className={missingFields.includes('class') ? 'invalid' : ''}
               />
             </div>
             
@@ -578,13 +598,14 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
               <input
                 type="text"
                 value={form.section}
-                onChange={(e) => setForm(prev => ({ ...prev, section: e.target.value.toUpperCase() }))}
+                onChange={(e) => { setForm(prev => ({ ...prev, section: e.target.value.toUpperCase() })); setMissingFields(p => p.filter(f => f !== 'section')); }}
                 placeholder="CO"
                 maxLength="4"
                 autoComplete="off"
                 autoCorrect="off"
                 autoCapitalize="characters"
                 style={{ textTransform: 'uppercase' }}
+                className={missingFields.includes('section') ? 'invalid' : ''}
               />
             </div>
             
