@@ -1284,13 +1284,11 @@ input[type="datetime-local"] {
 }
 
 .custom-select-list {
-  position: fixed;
   background: var(--bg-secondary);
   border: 1px solid var(--accent-primary);
   border-radius: 0.5rem;
   max-height: 220px;
   overflow-y: auto;
-  z-index: 99999;
   list-style: none;
   padding: 0.25rem 0;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);

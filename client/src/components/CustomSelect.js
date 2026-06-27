@@ -1,8 +1,11 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 
 /**
  * CustomSelect — a fully styled dropdown that matches the height and padding
  * of standard <input> elements. Supports keyboard navigation.
+ * Uses a React portal so the list renders at document.body level,
+ * escaping all stacking contexts (including Leaflet map panes).
  *
  * Props:
  *   value       — current selected value
@@ -15,7 +18,7 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 function CustomSelect({ value, onChange, options, placeholder = 'Select...', className = '', disabled = false }) {
   const [open, setOpen] = useState(false);
   const [focusedIndex, setFocusedIndex] = useState(-1);
-  const [listStyle, setListStyle] = useState({});
+  const [rect, setRect] = useState(null);
   const containerRef = useRef(null);
   const listRef = useRef(null);
 
@@ -31,11 +34,19 @@ function CustomSelect({ value, onChange, options, placeholder = 'Select...', cla
     setFocusedIndex(-1);
   }, []);
 
-  // Close on outside click
+  const openList = useCallback(() => {
+    if (!containerRef.current) return;
+    setRect(containerRef.current.getBoundingClientRect());
+    setOpen(true);
+  }, []);
+
+  // Close on outside click (must check both container and portal list)
   useEffect(() => {
     if (!open) return;
     const handler = (e) => {
-      if (!containerRef.current?.contains(e.target)) close();
+      const inContainer = containerRef.current?.contains(e.target);
+      const inList = listRef.current?.contains(e.target);
+      if (!inContainer && !inList) close();
     };
     document.addEventListener('mousedown', handler);
     return () => document.removeEventListener('mousedown', handler);
@@ -48,17 +59,19 @@ function CustomSelect({ value, onChange, options, placeholder = 'Select...', cla
     item?.scrollIntoView({ block: 'nearest' });
   }, [focusedIndex, open]);
 
-  // Compute fixed position from trigger rect whenever the list opens
-  const openList = useCallback(() => {
-    if (!containerRef.current) return;
-    const rect = containerRef.current.getBoundingClientRect();
-    setListStyle({
-      top: rect.bottom + 4,
-      left: rect.left,
-      width: rect.width,
-    });
-    setOpen(true);
-  }, []);
+  // Reposition on scroll/resize while open
+  useEffect(() => {
+    if (!open) return;
+    const update = () => {
+      if (containerRef.current) setRect(containerRef.current.getBoundingClientRect());
+    };
+    window.addEventListener('scroll', update, true);
+    window.addEventListener('resize', update);
+    return () => {
+      window.removeEventListener('scroll', update, true);
+      window.removeEventListener('resize', update);
+    };
+  }, [open]);
 
   const handleKeyDown = (e) => {
     if (disabled) return;
@@ -91,20 +104,27 @@ function CustomSelect({ value, onChange, options, placeholder = 'Select...', cla
     close();
   };
 
+  const listStyle = rect ? {
+    position: 'fixed',
+    top: rect.bottom + 4,
+    left: rect.left,
+    width: rect.width,
+    zIndex: 99999,
+  } : {};
+
   return (
     <div
       ref={containerRef}
       className={`custom-select-container${open ? ' open' : ''}${disabled ? ' disabled' : ''}`}
       style={{ position: 'relative', userSelect: 'none' }}
     >
-      {/* Trigger button — same padding/height as <input> */}
       <div
         className={`custom-select-trigger form-input ${className}`}
         role="combobox"
         aria-expanded={open}
         aria-haspopup="listbox"
         tabIndex={disabled ? -1 : 0}
-        onClick={() => { if (!disabled) { if (open) { close(); } else { openList(); setFocusedIndex(normalized.findIndex(o => String(o.value) === String(value))); } } }}
+        onClick={() => { if (!disabled) { open ? close() : openList(); } }}
         onKeyDown={handleKeyDown}
       >
         <span className="custom-select-value">{selectedLabel}</span>
@@ -113,8 +133,7 @@ function CustomSelect({ value, onChange, options, placeholder = 'Select...', cla
         </span>
       </div>
 
-      {/* Dropdown list */}
-      {open && (
+      {open && rect && createPortal(
         <ul
           ref={listRef}
           className="custom-select-list"
@@ -133,7 +152,8 @@ function CustomSelect({ value, onChange, options, placeholder = 'Select...', cla
               {opt.label}
             </li>
           ))}
-        </ul>
+        </ul>,
+        document.body
       )}
     </div>
   );
