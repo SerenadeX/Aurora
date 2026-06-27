@@ -1,11 +1,17 @@
 import React, { useState, useMemo } from 'react';
 import ARRL_SECTIONS from '../data/arrlSections';
+import CustomSelect from './CustomSelect';
 
 const VALID_SECTIONS = Object.keys(ARRL_SECTIONS);
 
-const MODES = ['SSB', 'CW', 'FM', 'AM', 'RTTY', 'PSK31', 'OLIVIA', 'JS8', 'PACKET', 'SSTV'];
+const MODES = ['SSB', 'CW', 'FM', 'AM', 'FT8', 'FT4', 'RTTY', 'PSK31', 'OLIVIA', 'JS8', 'PACKET', 'SSTV', 'SAT'];
 
-function detectDiscrepancies(contact) {
+// WFD class format: digit(s) + one of H/I/O/M  e.g. "1O", "2I"
+const WFD_CLASS_REGEX = /^\d+[HIOM]$/;
+// ARFD class format: digit(s) + one of A/B/C/D/E/F  e.g. "2A", "1B"
+const ARFD_CLASS_REGEX = /^\d+[ABCDEF]$/;
+
+function detectDiscrepancies(contact, eventType = 'WFD') {
   const issues = [];
   
   if (!contact.contact_lat || !contact.contact_lon) {
@@ -15,13 +21,22 @@ function detectDiscrepancies(contact) {
   if (!contact.contact_grid) {
     issues.push('missing_grid');
   }
-  
-  if (contact.class && /[0]/.test(contact.class) && !/O/.test(contact.class)) {
-    issues.push('zero_instead_of_O');
-  }
-  
-  if (contact.class && /^[A-Z]/.test(contact.class)) {
-    issues.push('invalid_class_format');
+
+  if (contact.class) {
+    if (eventType === 'ARFD') {
+      // ARFD: expect e.g. "2A". Flag if it doesn't match.
+      if (!ARFD_CLASS_REGEX.test(contact.class)) {
+        issues.push('invalid_class_format');
+      }
+    } else {
+      // WFD: expect e.g. "1O". Flag common typo of 0 for O.
+      if (/0/.test(contact.class) && !/O/.test(contact.class)) {
+        issues.push('zero_instead_of_O');
+      }
+      if (!WFD_CLASS_REGEX.test(contact.class)) {
+        issues.push('invalid_class_format');
+      }
+    }
   }
   
   if (contact.section && !VALID_SECTIONS.includes(contact.section) && contact.section !== 'DX') {
@@ -35,7 +50,7 @@ function detectDiscrepancies(contact) {
   return issues;
 }
 
-function LogList({ contacts, onEdit, onDelete, token, apiUrl, user }) {
+function LogList({ contacts, onEdit, onDelete, token, apiUrl, user, eventType = 'WFD' }) {
   const [sortField, setSortField] = useState('timestamp');
   const [sortDirection, setSortDirection] = useState('desc');
   const [filterText, setFilterText] = useState('');
@@ -47,9 +62,9 @@ function LogList({ contacts, onEdit, onDelete, token, apiUrl, user }) {
   const contactsWithIssues = useMemo(() => {
     return contacts.map(contact => ({
       ...contact,
-      issues: detectDiscrepancies(contact)
+      issues: detectDiscrepancies(contact, eventType)
     }));
-  }, [contacts]);
+  }, [contacts, eventType]);
 
   const filteredAndSorted = useMemo(() => {
     let result = [...contactsWithIssues];
@@ -193,19 +208,21 @@ function LogList({ contacts, onEdit, onDelete, token, apiUrl, user }) {
     <div className="log-list">
       <div className="log-list-controls">
         <div className="log-list-filters">
-          <select 
-            value={filterField} 
-            onChange={(e) => setFilterField(e.target.value)}
-            className="log-filter-select"
-          >
-            <option value="all">All Fields</option>
-            <option value="contact_callsign">Callsign</option>
-            <option value="section">Section</option>
-            <option value="class">Class</option>
-            <option value="mode">Mode</option>
-            <option value="operator_callsign">Operator</option>
-            <option value="contact_grid">Grid</option>
-          </select>
+          <div style={{ width: '130px' }}>
+            <CustomSelect
+              value={filterField}
+              onChange={setFilterField}
+              options={[
+                { value: 'all', label: 'All Fields' },
+                { value: 'contact_callsign', label: 'Callsign' },
+                { value: 'section', label: 'Section' },
+                { value: 'class', label: 'Class' },
+                { value: 'mode', label: 'Mode' },
+                { value: 'operator_callsign', label: 'Operator' },
+                { value: 'contact_grid', label: 'Grid' },
+              ]}
+            />
+          </div>
           <input
             type="text"
             placeholder="Filter..."
@@ -229,7 +246,19 @@ function LogList({ contacts, onEdit, onDelete, token, apiUrl, user }) {
       </div>
 
       <div className="log-table-container">
-        <table className="log-table">
+        <table className="log-table" style={{ tableLayout: 'fixed', width: '100%' }}>
+          <colgroup>
+            <col style={{ width: '14%' }} />{/* Time */}
+            <col style={{ width: '12%' }} />{/* Callsign */}
+            <col style={{ width: '8%' }} />{/* Freq */}
+            <col style={{ width: '7%' }} />{/* Mode */}
+            <col style={{ width: '7%' }} />{/* Class */}
+            <col style={{ width: '8%' }} />{/* Section */}
+            <col style={{ width: '7%' }} />{/* Grid */}
+            <col style={{ width: '10%' }} />{/* Operator */}
+            <col style={{ width: '17%' }} />{/* Issues */}
+            <col style={{ width: '70px' }} />{/* Actions — fixed, never collapses */}
+          </colgroup>
           <thead>
             <tr>
               <SortHeader field="timestamp" label="Time (UTC)" />
@@ -281,13 +310,13 @@ function LogList({ contacts, onEdit, onDelete, token, apiUrl, user }) {
                       />
                     </td>
                     <td>
-                      <select
-                        value={editForm.mode}
-                        onChange={(e) => setEditForm(prev => ({ ...prev, mode: e.target.value }))}
-                        className="log-edit-input"
-                      >
-                        {MODES.map(m => <option key={m} value={m}>{m}</option>)}
-                      </select>
+                      <div className="custom-select-sm">
+                        <CustomSelect
+                          value={editForm.mode}
+                          onChange={(val) => setEditForm(prev => ({ ...prev, mode: val }))}
+                          options={MODES}
+                        />
+                      </div>
                     </td>
                     <td>
                       <input
@@ -364,13 +393,9 @@ function LogList({ contacts, onEdit, onDelete, token, apiUrl, user }) {
                         <IssueTag key={issue} issue={issue} />
                       ))}
                     </td>
-                    <td className="log-actions">
-                      {canEdit(contact) && (
-                        <>
-                          <button className="btn-icon" onClick={() => startEdit(contact)} title="Edit">✎</button>
-                          <button className="btn-icon delete" onClick={() => onDelete(contact.id)} title="Delete">✕</button>
-                        </>
-                      )}
+                    <td className="log-actions" style={{ width: '64px' }}>
+                      <button className="btn-icon" onClick={() => startEdit(contact)} title="Edit" style={{ visibility: canEdit(contact) ? 'visible' : 'hidden' }}>✎</button>
+                      <button className="btn-icon delete" onClick={() => onDelete(contact.id)} title="Delete" style={{ visibility: canEdit(contact) ? 'visible' : 'hidden' }}>✕</button>
                     </td>
                   </>
                 )}

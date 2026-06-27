@@ -1,11 +1,28 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import { io } from 'socket.io-client';
+import axios from 'axios';
 import Login from './components/Login';
 import Dashboard from './components/Dashboard';
 import Admin from './components/Admin';
 import MapView from './components/MapView';
 import LogView from './components/LogView';
+
+// Global axios interceptor: auto-clear stale token on 401/403
+axios.interceptors.response.use(
+  res => res,
+  err => {
+    if (err.response?.status === 401 || err.response?.status === 403) {
+      // Only clear if we actually have a token stored (avoid loop on login page)
+      if (localStorage.getItem('aurora_token')) {
+        localStorage.removeItem('aurora_token');
+        localStorage.removeItem('aurora_user');
+        window.location.reload();
+      }
+    }
+    return Promise.reject(err);
+  }
+);
 
 const getApiUrl = () => {
   if (process.env.REACT_APP_API_URL) return process.env.REACT_APP_API_URL;
@@ -32,6 +49,7 @@ function AppContent() {
     return saved ? JSON.parse(saved) : null;
   });
   const [socket, setSocket] = useState(null);
+  const [eventType, setEventType] = useState('WFD');
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -89,6 +107,25 @@ function AppContent() {
     };
   }, [token]);
 
+  // Fetch event_type setting whenever token changes (i.e. after login)
+  const fetchEventType = useCallback(async () => {
+    if (!token) return;
+    try {
+      const response = await axios.get(`${API_URL}/api/settings`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (response.data.event_type) {
+        setEventType(response.data.event_type);
+      }
+    } catch (err) {
+      console.error('Error fetching event type:', err);
+    }
+  }, [token]);
+
+  useEffect(() => {
+    fetchEventType();
+  }, [fetchEventType]);
+
   const handleLogin = useCallback((authData) => {
     setToken(authData.token);
     setUser({ callsign: authData.callsign, isAdmin: authData.isAdmin });
@@ -144,7 +181,7 @@ function AppContent() {
             className={`header-btn ${isActive('/objectives') ? 'active' : ''}`}
             onClick={() => navigate('/objectives')}
           >
-            Objectives
+            {eventType === 'ARFD' ? 'Bonuses' : 'Objectives'}
           </button>
           {user.isAdmin && (
             <button
@@ -168,6 +205,8 @@ function AppContent() {
             user={user} 
             socket={socket} 
             apiUrl={API_URL}
+            eventType={eventType}
+            onEventTypeChange={setEventType}
             showObjectives={false}
             onCloseObjectives={() => {}}
           />
@@ -176,10 +215,12 @@ function AppContent() {
           <MapView token={token} socket={socket} apiUrl={API_URL} />
         } />
         <Route path="/log" element={
-          <LogView token={token} socket={socket} apiUrl={API_URL} user={user} />
+          <LogView token={token} socket={socket} apiUrl={API_URL} user={user} eventType={eventType} />
         } />
         <Route path="/admin" element={
-          user.isAdmin ? <Admin token={token} apiUrl={API_URL} /> : <Navigate to="/" />
+          user.isAdmin 
+            ? <Admin token={token} apiUrl={API_URL} onSettingsChange={(s) => { if (s.event_type) setEventType(s.event_type); }} />
+            : <Navigate to="/" />
         } />
         <Route path="/objectives" element={
           <Dashboard 
@@ -187,6 +228,8 @@ function AppContent() {
             user={user} 
             socket={socket} 
             apiUrl={API_URL}
+            eventType={eventType}
+            onEventTypeChange={setEventType}
             showObjectives={true}
             onCloseObjectives={() => navigate('/')}
           />

@@ -1,9 +1,19 @@
-import React, { useMemo, useEffect, useState, useRef, useCallback } from 'react';
+import React, { useMemo, useEffect, useState, useRef, useCallback, useSyncExternalStore } from 'react';
 import { MapContainer, TileLayer, GeoJSON, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import dissolve from '@turf/dissolve';
 import { featureCollection } from '@turf/helpers';
 import ARRL_SECTIONS, { getCountySection, getStateSection, getCanadaSection, getCountrySection, SPLIT_STATES } from '../data/arrlSections';
+
+// Reactive system color scheme detection
+const darkModeQuery = window.matchMedia('(prefers-color-scheme: dark)');
+function subscribeDarkMode(cb) {
+  darkModeQuery.addEventListener('change', cb);
+  return () => darkModeQuery.removeEventListener('change', cb);
+}
+function useIsDarkMode() {
+  return useSyncExternalStore(subscribeDarkMode, () => darkModeQuery.matches);
+}
 
 const SECTION_COLORS = [
   '#5eadb8', '#6ba88f', '#8a7ab3', '#b8855e', 
@@ -21,7 +31,7 @@ function assignColorsToSections(workedSections) {
   return assignments;
 }
 
-function SectionLabels({ sectionCounts, sectionCenters, colorAssignments, sectionBounds }) {
+function SectionLabels({ sectionCounts, sectionCenters, colorAssignments, sectionBounds, isDark }) {
   const map = useMap();
   const markersRef = useRef([]);
   const paneCreated = useRef(false);
@@ -56,10 +66,12 @@ function SectionLabels({ sectionCounts, sectionCenters, colorAssignments, sectio
       const center = sectionCenters[section];
       const color = SECTION_COLORS[colorAssignments[section] % SECTION_COLORS.length];
       
+      const labelBg = isDark ? 'rgba(15, 23, 42, 0.95)' : 'rgba(255, 255, 255, 0.95)';
+      const labelShadow = isDark ? '0 2px 8px rgba(0,0,0,0.5)' : '0 2px 8px rgba(0,0,0,0.15)';
       const icon = L.divIcon({
         className: 'section-label',
         html: `<div style="
-          background: rgba(15, 23, 42, 0.95);
+          background: ${labelBg};
           color: ${color};
           padding: 6px 10px;
           border-radius: 6px;
@@ -68,7 +80,7 @@ function SectionLabels({ sectionCounts, sectionCenters, colorAssignments, sectio
           text-align: center;
           white-space: nowrap;
           border: 2px solid ${color};
-          box-shadow: 0 2px 8px rgba(0,0,0,0.5);
+          box-shadow: ${labelShadow};
           pointer-events: none;
         ">
           <div style="font-size: 11px; opacity: 0.9;">${section}</div>
@@ -277,6 +289,7 @@ function ContactMarkers({ markers, clubQth }) {
 }
 
 function ContactMap({ sectionCounts, contactMarkers = [], clubQth = null }) {
+  const isDark = useIsDarkMode();
   const [countyData, setCountyData] = useState(null);
   const [stateData, setStateData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -590,8 +603,12 @@ function ContactMap({ sectionCounts, contactMarkers = [], clubQth = null }) {
       scrollWheelZoom={true}
     >
       <TileLayer
-        attribution='&copy; OpenStreetMap'
-        url="https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png"
+        key={isDark ? 'dark' : 'light'}
+        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/">CARTO</a>'
+        url={isDark
+          ? "https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png"
+          : "https://{s}.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}{r}.png"
+        }
       />
       {processedGeoData && (
         <GeoJSON 
@@ -617,6 +634,7 @@ function ContactMap({ sectionCounts, contactMarkers = [], clubQth = null }) {
             sectionCenters={sectionCenters}
             colorAssignments={colorAssignments}
             sectionBounds={sectionBounds}
+            isDark={isDark}
           />
           <ContactMarkers markers={contactMarkers} clubQth={clubQth} />
           <MapAutoZoom markers={contactMarkers} clubQth={clubQth} />

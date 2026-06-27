@@ -3,9 +3,13 @@ import axios from 'axios';
 import ContactMap from './ContactMap';
 import ObjectivesTracker from './ObjectivesTracker';
 import { WFD_OBJECTIVES, detectObjectives, calculateObjectiveMultiplier } from '../data/wfdObjectives';
+import CustomSelect from './CustomSelect';
+import { detectArfdObjectives, calculateArfdScore } from '../data/arfdObjectives';
 
-const MODES = ['SSB', 'CW', 'FM', 'AM', 'RTTY', 'PSK31', 'OLIVIA', 'JS8', 'PACKET', 'SSTV'];
-const BANDS = [
+// Modes available for both contests. FT8/FT4 added for ARRD digital ops; SAT for ARFD satellite QSOs.
+const MODES = ['SSB', 'CW', 'FM', 'AM', 'FT8', 'FT4', 'RTTY', 'PSK31', 'OLIVIA', 'JS8', 'PACKET', 'SSTV', 'SAT'];
+
+const WFD_BANDS = [
   { label: '160m', freq: 1.900, min: 1.8, max: 2.0 },
   { label: '80m', freq: 3.900, min: 3.5, max: 4.0 },
   { label: '40m', freq: 7.200, min: 7.0, max: 7.3 },
@@ -15,6 +19,23 @@ const BANDS = [
   { label: '6m', freq: 50.150, min: 50.0, max: 54.0 },
   { label: '2m', freq: 146.520, min: 144.0, max: 148.0 },
   { label: '70cm', freq: 446.000, min: 420.0, max: 450.0 },
+];
+
+// ARFD adds WARC bands (30m/17m/12m) and a SAT pseudo-band (freq=0)
+const ARFD_BANDS = [
+  { label: '160m', freq: 1.900, min: 1.8, max: 2.0 },
+  { label: '80m', freq: 3.900, min: 3.5, max: 4.0 },
+  { label: '40m', freq: 7.200, min: 7.0, max: 7.3 },
+  { label: '30m', freq: 10.130, min: 10.1, max: 10.15 },
+  { label: '20m', freq: 14.250, min: 14.0, max: 14.35 },
+  { label: '17m', freq: 18.100, min: 18.068, max: 18.168 },
+  { label: '15m', freq: 21.300, min: 21.0, max: 21.45 },
+  { label: '12m', freq: 24.940, min: 24.89, max: 24.99 },
+  { label: '10m', freq: 28.400, min: 28.0, max: 29.7 },
+  { label: '6m', freq: 50.150, min: 50.0, max: 54.0 },
+  { label: '2m', freq: 146.520, min: 144.0, max: 148.0 },
+  { label: '70cm', freq: 446.000, min: 420.0, max: 450.0 },
+  { label: 'SAT', freq: 0, satellite: true },
 ];
 
 function gridToLatLon(grid) {
@@ -39,9 +60,11 @@ function gridToLatLon(grid) {
   return { lat: finalLat, lon: finalLon };
 }
 
-function getBandFromFreq(freq) {
+function getBandFromFreq(freq, bands) {
   const f = parseFloat(freq);
-  for (const band of BANDS) {
+  if (!f || f === 0) return 'SAT';
+  for (const band of bands) {
+    if (band.satellite) continue;
     if (f >= band.min && f <= band.max) return band.label;
   }
   return 'Other';
@@ -75,16 +98,25 @@ function BarChart({ data, title, color = 'var(--accent-primary)' }) {
   );
 }
 
-function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjectives }) {
+function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjectives, eventType = 'WFD', onEventTypeChange }) {
   const [contacts, setContacts] = useState([]);
   const [stats, setStats] = useState({ total_contacts: 0, unique_callsigns: 0, unique_sections: 0, modes_used: 0 });
-  const [sectionCounts, setSectionCounts] = useState({});
+  const [, setSectionCounts] = useState({});
   const [newContactId, setNewContactId] = useState(null);
   const [objectives, setObjectives] = useState({});
-  const [settings, setSettings] = useState({ club_grid: '', club_section: '', event_class: 'O', event_category: '1' });
+  const [settings, setSettings] = useState({ club_grid: '', club_section: '', event_class: 'O', event_category: '1', event_type: 'WFD' });
+
+  const isArfd = eventType === 'ARFD';
+  const BANDS = isArfd ? ARFD_BANDS : WFD_BANDS;
+
+  // Only show contacts for the active contest on the dashboard
+  const activeContacts = useMemo(() => contacts.filter(c => {
+    const ct = c.contest_type || (/^\d+[ABCDEF]$/.test(c.class) ? 'ARFD' : 'WFD');
+    return ct === eventType;
+  }), [contacts, eventType]);
   
   const chartData = useMemo(() => {
-    if (!contacts.length) return { bands: [], sections: [], classes: [], operators: [], modes: [] };
+    if (!activeContacts.length) return { bands: [], sections: [], classes: [], operators: [], modes: [] };
     
     const bandCounts = {};
     const sectionCountsLocal = {};
@@ -92,8 +124,8 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
     const opCounts = {};
     const modeCounts = {};
     
-    contacts.forEach(c => {
-      const band = getBandFromFreq(c.frequency);
+    activeContacts.forEach(c => {
+      const band = getBandFromFreq(c.frequency, BANDS);
       bandCounts[band] = (bandCounts[band] || 0) + 1;
       sectionCountsLocal[c.section] = (sectionCountsLocal[c.section] || 0) + 1;
       classCounts[c.class] = (classCounts[c.class] || 0) + 1;
@@ -112,10 +144,10 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
       operators: toSorted(opCounts),
       modes: toSorted(modeCounts)
     };
-  }, [contacts]);
+  }, [activeContacts, BANDS]);
   
   const contactMarkers = useMemo(() => {
-    return contacts
+    return activeContacts
       .filter(c => c.contact_lat && c.contact_lon)
       .map(c => ({
         callsign: c.contact_callsign,
@@ -125,31 +157,51 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
         city: c.contact_city,
         state: c.contact_state
       }));
-  }, [contacts]);
+  }, [activeContacts]);
 
-  const autoDetected = useMemo(() => detectObjectives(contacts), [contacts]);
+  const autoDetected = useMemo(() => {
+    return isArfd ? detectArfdObjectives(activeContacts) : detectObjectives(activeContacts);
+  }, [activeContacts, isArfd]);
 
   const scoreData = useMemo(() => {
+    if (isArfd) {
+      const completed = {};
+      objectives && Object.keys(objectives).forEach(id => {
+        completed[id] = objectives[id]?.completed || autoDetected[id];
+      });
+      const youthCount = parseInt(objectives['youth_operators']?.notes, 10) || 0;
+      const arfd = calculateArfdScore(activeContacts, completed, youthCount);
+      return {
+        qsoPoints: arfd.rawQsoPoints,
+        // For the stat cards: show power multiplier and bonus points separately
+        powerMultiplier: arfd.powerMultiplier,
+        bonusPoints: arfd.bonusPoints,
+        multiplier: null, // not used in ARFD display
+        totalScore: arfd.finalScore
+      };
+    }
+
+    // WFD
     const completed = {};
     WFD_OBJECTIVES.forEach(obj => {
       completed[obj.id] = objectives[obj.id]?.completed || autoDetected[obj.id];
     });
     const multiplier = calculateObjectiveMultiplier(completed);
-    
-    const qsoPoints = contacts.reduce((sum, c) => {
+    const qsoPoints = activeContacts.reduce((sum, c) => {
       const mode = c.mode?.toUpperCase();
-      if (mode === 'CW' || ['RTTY', 'PSK31', 'OLIVIA', 'JS8'].includes(mode)) {
+      if (mode === 'CW' || ['RTTY', 'PSK31', 'OLIVIA', 'JS8', 'FT8', 'FT4'].includes(mode)) {
         return sum + 2;
       }
       return sum + 1;
     }, 0);
-    
     return {
       qsoPoints,
       multiplier: multiplier + 1,
+      powerMultiplier: null,
+      bonusPoints: null,
       totalScore: qsoPoints * (multiplier + 1)
     };
-  }, [contacts, objectives, autoDetected]);
+  }, [activeContacts, objectives, autoDetected, isArfd]);
   
   const [form, setForm] = useState({
     contactCallsign: '',
@@ -157,16 +209,23 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
     mode: 'SSB',
     class: '',
     section: '',
-    time: '',
+    time: new Date().toISOString().slice(0, 16),
     gridsquare: ''
   });
   const [editingContact, setEditingContact] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [lookupInfo, setLookupInfo] = useState(null);
+  const [missingFields, setMissingFields] = useState([]);
   
   const callsignInputRef = useRef(null);
   const lookupTimeoutRef = useRef(null);
+
+  const nowUtc = () => {
+    const now = new Date();
+    // Format as "YYYY-MM-DDTHH:MM" for datetime-local input (UTC)
+    return now.toISOString().slice(0, 16);
+  };
 
   const fetchContacts = useCallback(async () => {
     try {
@@ -218,10 +277,14 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
         headers: { Authorization: `Bearer ${token}` }
       });
       setSettings(response.data);
+      // Keep App.js eventType in sync when settings load
+      if (response.data.event_type && onEventTypeChange) {
+        onEventTypeChange(response.data.event_type);
+      }
     } catch (err) {
       console.error('Error fetching settings:', err);
     }
-  }, [apiUrl, token]);
+  }, [apiUrl, token, onEventTypeChange]);
 
   useEffect(() => {
     fetchContacts();
@@ -302,6 +365,16 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+
+    // Client-side required field validation
+    const required = ['contactCallsign', 'frequency', 'mode', 'class', 'section'];
+    const missing = required.filter(f => !form[f]?.toString().trim());
+    if (missing.length > 0) {
+      setMissingFields(missing);
+      setError('Please fill in all required fields.');
+      return;
+    }
+    setMissingFields([]);
     setSubmitting(true);
 
     try {
@@ -322,7 +395,7 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
         mode: form.mode,
         class: '',
         section: '',
-        time: '',
+        time: nowUtc(),
         gridsquare: ''
       });
       setLookupInfo(null);
@@ -390,15 +463,16 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
             <ObjectivesTracker 
               token={token} 
               apiUrl={apiUrl} 
-              contacts={contacts}
+              contacts={activeContacts}
               isAdmin={user?.isAdmin}
               onUpdate={fetchObjectives}
+              eventType={eventType}
             />
           </div>
         </div>
       )}
 
-      <div className="stats-grid stats-grid-7">
+      <div className={`stats-grid ${isArfd ? 'stats-grid-7' : 'stats-grid-7'}`}>
         <div className="stat-card">
           <div className="stat-value">{stats.total_contacts}</div>
           <div className="stat-label">Total QSOs</div>
@@ -419,10 +493,23 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
           <div className="stat-value">{scoreData.qsoPoints}</div>
           <div className="stat-label">QSO Points</div>
         </div>
-        <div className="stat-card">
-          <div className="stat-value">x{scoreData.multiplier}</div>
-          <div className="stat-label">Multiplier</div>
-        </div>
+        {isArfd ? (
+          <>
+            <div className="stat-card">
+              <div className="stat-value">x{scoreData.powerMultiplier}</div>
+              <div className="stat-label">Power Mult.</div>
+            </div>
+            <div className="stat-card">
+              <div className="stat-value">+{scoreData.bonusPoints}</div>
+              <div className="stat-label">Bonus Pts</div>
+            </div>
+          </>
+        ) : (
+          <div className="stat-card">
+            <div className="stat-value">x{scoreData.multiplier}</div>
+            <div className="stat-label">Multiplier</div>
+          </div>
+        )}
         <div className="stat-card stat-card-highlight">
           <div className="stat-value">{scoreData.totalScore.toLocaleString()}</div>
           <div className="stat-label">Total Score</div>
@@ -458,12 +545,13 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
                 ref={callsignInputRef}
                 type="text"
                 value={form.contactCallsign}
-                onChange={(e) => handleCallsignChange(e.target.value)}
+                onChange={(e) => { handleCallsignChange(e.target.value); setMissingFields(p => p.filter(f => f !== 'contactCallsign')); }}
                 placeholder="W1AW"
                 autoComplete="off"
                 autoCorrect="off"
                 autoCapitalize="characters"
                 style={{ textTransform: 'uppercase' }}
+                className={missingFields.includes('contactCallsign') ? 'invalid' : ''}
               />
               {lookupInfo && (
                 <small style={{ color: 'var(--accent-aurora)', fontSize: '0.75rem' }}>
@@ -478,21 +566,19 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
                 type="number"
                 step="0.001"
                 value={form.frequency}
-                onChange={(e) => setForm(prev => ({ ...prev, frequency: e.target.value }))}
+                onChange={(e) => { setForm(prev => ({ ...prev, frequency: e.target.value })); setMissingFields(p => p.filter(f => f !== 'frequency')); }}
                 placeholder="14.250"
+                className={missingFields.includes('frequency') ? 'invalid' : ''}
               />
             </div>
             
             <div className="form-group">
               <label>Mode</label>
-              <select
+              <CustomSelect
                 value={form.mode}
-                onChange={(e) => setForm(prev => ({ ...prev, mode: e.target.value }))}
-              >
-                {MODES.map(mode => (
-                  <option key={mode} value={mode}>{mode}</option>
-                ))}
-              </select>
+                onChange={(val) => setForm(prev => ({ ...prev, mode: val }))}
+                options={MODES}
+              />
             </div>
             
             <div className="form-group">
@@ -500,13 +586,14 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
               <input
                 type="text"
                 value={form.class}
-                onChange={(e) => setForm(prev => ({ ...prev, class: e.target.value.toUpperCase() }))}
-                placeholder="1O"
+                onChange={(e) => { setForm(prev => ({ ...prev, class: e.target.value.toUpperCase() })); setMissingFields(p => p.filter(f => f !== 'class')); }}
+                placeholder={isArfd ? '2A' : '1O'}
                 maxLength="4"
                 autoComplete="off"
                 autoCorrect="off"
                 autoCapitalize="characters"
                 style={{ textTransform: 'uppercase' }}
+                className={missingFields.includes('class') ? 'invalid' : ''}
               />
             </div>
             
@@ -515,13 +602,14 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
               <input
                 type="text"
                 value={form.section}
-                onChange={(e) => setForm(prev => ({ ...prev, section: e.target.value.toUpperCase() }))}
+                onChange={(e) => { setForm(prev => ({ ...prev, section: e.target.value.toUpperCase() })); setMissingFields(p => p.filter(f => f !== 'section')); }}
                 placeholder="CO"
                 maxLength="4"
                 autoComplete="off"
                 autoCorrect="off"
                 autoCapitalize="characters"
                 style={{ textTransform: 'uppercase' }}
+                className={missingFields.includes('section') ? 'invalid' : ''}
               />
             </div>
             
@@ -540,14 +628,13 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
               />
             </div>
             
-            <div className="form-group" style={{ minWidth: '200px' }}>
+            <div className="form-group">
               <label>Date/Time (UTC)</label>
               <input
                 type="datetime-local"
                 value={form.time}
                 onChange={(e) => setForm(prev => ({ ...prev, time: e.target.value }))}
                 autoComplete="off"
-                style={{ width: '100%' }}
               />
             </div>
           </div>
@@ -579,7 +666,7 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
         <h2 className="card-title">Contact Map</h2>
         <div className="map-container">
           <ContactMap 
-            sectionCounts={sectionCounts} 
+            sectionCounts={Object.fromEntries(chartData.sections.map(s => [s.label, s.count]))}
             contactMarkers={contactMarkers}
             clubQth={settings.club_grid ? {
               ...gridToLatLon(settings.club_grid),
@@ -608,7 +695,7 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
       <div className="card">
         <h2 className="card-title">Recent Contacts</h2>
         <div className="contacts-list">
-          {contacts.map(contact => (
+          {activeContacts.map(contact => (
             <div 
               key={contact.id}
               className={`contact-row ${contact.id === newContactId ? 'new-contact-flash' : ''}`}

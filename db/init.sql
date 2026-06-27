@@ -1,4 +1,4 @@
--- Aurora WFD Logger Database Schema
+-- Aurora Field Day Logger Database Schema
 
 -- Whitelist of allowed callsigns
 CREATE TABLE whitelist (
@@ -31,6 +31,7 @@ CREATE TABLE contacts (
     mode VARCHAR(20) NOT NULL,
     class VARCHAR(10) NOT NULL,
     section VARCHAR(10) NOT NULL,
+    contest_type VARCHAR(10) NOT NULL DEFAULT 'WFD',
     timestamp TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
     notes TEXT,
     -- Cached location data at time of contact
@@ -57,7 +58,7 @@ CREATE TABLE settings (
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
--- WFD Objectives tracking
+-- Objectives/bonuses tracking (used by both WFD and ARRL FD)
 CREATE TABLE objectives (
     id VARCHAR(50) PRIMARY KEY,
     completed BOOLEAN DEFAULT FALSE,
@@ -72,4 +73,5 @@ INSERT INTO settings (key, value) VALUES
     ('club_grid', ''),
     ('club_section', ''),
     ('event_class', 'O'),
-    ('event_category', '1');
+    ('event_category', '1'),
+    ('event_type', 'WFD');

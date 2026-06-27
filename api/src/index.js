@@ -149,11 +149,15 @@ app.post('/api/contacts', authenticateToken, async (req, res) => {
     
     // Use provided timestamp or default to now
     const timestamp = time ? new Date(time) : new Date();
+
+    // Stamp contest_type from current settings
+    const settingsResult = await pool.query("SELECT value FROM settings WHERE key = 'event_type'");
+    const contestType = settingsResult.rows[0]?.value || 'WFD';
     
     const result = await pool.query(
       `INSERT INTO contacts 
-       (station_callsign, operator_callsign, contact_callsign, frequency, mode, class, section, contact_grid, contact_lat, contact_lon, contact_city, contact_state, timestamp)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+       (station_callsign, operator_callsign, contact_callsign, frequency, mode, class, section, contest_type, contact_grid, contact_lat, contact_lon, contact_city, contact_state, timestamp)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
        RETURNING *`,
       [
         stationCallsign,
@@ -163,6 +167,7 @@ app.post('/api/contacts', authenticateToken, async (req, res) => {
         mode.toUpperCase(),
         qsoClass.toUpperCase(),
         section.toUpperCase(),
+        contestType,
         contactGrid,
         contactLat,
         contactLon,
@@ -453,9 +458,11 @@ app.get('/api/admin/export', authenticateToken, requireAdmin, async (req, res) =
     settings.rows.forEach(row => { settingsObj[row.key] = row.value; });
     
     const adifContent = adifService.generateAdif(result.rows, settingsObj);
-    
+    const contestSuffix = settingsObj.event_type === 'ARFD' ? 'arfd' : 'wfd';
+    const dateStr = new Date().toISOString().split('T')[0];
+
     res.setHeader('Content-Type', 'text/plain');
-    res.setHeader('Content-Disposition', `attachment; filename="aurora_export_${new Date().toISOString().split('T')[0]}.adi"`);
+    res.setHeader('Content-Disposition', `attachment; filename="aurora_export_${contestSuffix}_${dateStr}.adi"`);
     res.send(adifContent);
   } catch (err) {
     console.error('Error exporting ADIF:', err);
@@ -564,7 +571,10 @@ const runAutoBackup = async () => {
     }
     
     const contacts = await pool.query('SELECT * FROM contacts ORDER BY timestamp ASC');
-    const adifContent = adifService.generateAdif(contacts.rows);
+    const settingsRows = await pool.query('SELECT key, value FROM settings');
+    const settingsObj = {};
+    settingsRows.rows.forEach(row => { settingsObj[row.key] = row.value; });
+    const adifContent = adifService.generateAdif(contacts.rows, settingsObj);
     const backup = await adifService.saveBackup(adifContent);
     
     lastBackupContactCount = currentCount;

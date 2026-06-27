@@ -92,7 +92,7 @@ export const WFD_OBJECTIVES = [
 export const MODE_GROUPS = {
   phone: ['SSB', 'AM', 'FM', 'DMR', 'C4FM', 'DSTAR'],
   cw: ['CW'],
-  digital: ['RTTY', 'PSK31', 'OLIVIA', 'PACKET', 'SSTV', 'ATV', 'JS8']
+  digital: ['RTTY', 'PSK31', 'OLIVIA', 'PACKET', 'SSTV', 'ATV', 'JS8', 'FT8', 'FT4']
 };
 
 export const BANDS = [

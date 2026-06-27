@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import axios from 'axios';
 import EventSettings from './EventSettings';
 
-function Admin({ token, apiUrl }) {
+function Admin({ token, apiUrl, onSettingsChange }) {
   const [whitelist, setWhitelist] = useState([]);
   const [newCallsign, setNewCallsign] = useState('');
   const [isAdmin, setIsAdmin] = useState(false);
@@ -263,7 +263,7 @@ function Admin({ token, apiUrl }) {
           )}
         </div>
         
-        <EventSettings token={token} apiUrl={apiUrl} />
+        <EventSettings token={token} apiUrl={apiUrl} onSettingsChange={onSettingsChange} />
       </div>
 
       <div className="card">
