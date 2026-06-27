@@ -205,11 +205,10 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
   
   const [form, setForm] = useState({
     contactCallsign: '',
-    frequency: '',
-    mode: 'SSB',
+    frequency: localStorage.getItem('aurora_frequency') || '',
+    mode: localStorage.getItem('aurora_mode') || 'SSB',
     class: '',
     section: '',
-    time: new Date().toISOString().slice(0, 16),
     gridsquare: ''
   });
   const [editingContact, setEditingContact] = useState(null);
@@ -221,11 +220,10 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
   const callsignInputRef = useRef(null);
   const lookupTimeoutRef = useRef(null);
 
-  const nowUtc = () => {
-    const now = new Date();
-    // Format as "YYYY-MM-DDTHH:MM" for datetime-local input (UTC)
-    return now.toISOString().slice(0, 16);
-  };
+  useEffect(() => {
+    if (form.frequency) localStorage.setItem('aurora_frequency', form.frequency);
+    if (form.mode) localStorage.setItem('aurora_mode', form.mode);
+  }, [form.frequency, form.mode]);
 
   const fetchContacts = useCallback(async () => {
     try {
@@ -352,7 +350,7 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
     
     lookupTimeoutRef.current = setTimeout(async () => {
       const info = await lookupCallsign(upper);
-      if (info?.grid_square && !form.gridsquare) {
+      if (info?.grid_square) {
         setForm(prev => ({ ...prev, gridsquare: info.grid_square.toUpperCase() }));
       }
     }, 500);
@@ -378,24 +376,26 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
     setSubmitting(true);
 
     try {
+      const submitForm = { ...form, frequency: form.frequency.toString().replace(',', '.') };
       if (editingContact) {
-        await axios.put(`${apiUrl}/api/contacts/${editingContact.id}`, form, {
+        await axios.put(`${apiUrl}/api/contacts/${editingContact.id}`, submitForm, {
           headers: { Authorization: `Bearer ${token}` }
         });
         setEditingContact(null);
       } else {
-        await axios.post(`${apiUrl}/api/contacts`, form, {
+        await axios.post(`${apiUrl}/api/contacts`, submitForm, {
           headers: { Authorization: `Bearer ${token}` }
         });
       }
       
+      localStorage.setItem('aurora_frequency', form.frequency);
+      localStorage.setItem('aurora_mode', form.mode);
       setForm({
         contactCallsign: '',
         frequency: form.frequency,
         mode: form.mode,
         class: '',
         section: '',
-        time: nowUtc(),
         gridsquare: ''
       });
       setLookupInfo(null);
@@ -563,11 +563,12 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
             <div className="form-group">
               <label>Frequency (MHz)</label>
               <input
-                type="number"
-                step="0.001"
+                type="text"
+                inputMode="decimal"
                 value={form.frequency}
-                onChange={(e) => { setForm(prev => ({ ...prev, frequency: e.target.value })); setMissingFields(p => p.filter(f => f !== 'frequency')); }}
+                onChange={(e) => { setForm(prev => ({ ...prev, frequency: e.target.value.replace(',', '.') })); setMissingFields(p => p.filter(f => f !== 'frequency')); }}
                 placeholder="14.250"
+                autoComplete="off"
                 className={missingFields.includes('frequency') ? 'invalid' : ''}
               />
             </div>
@@ -628,15 +629,6 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
               />
             </div>
             
-            <div className="form-group">
-              <label>Date/Time (UTC)</label>
-              <input
-                type="datetime-local"
-                value={form.time}
-                onChange={(e) => setForm(prev => ({ ...prev, time: e.target.value }))}
-                autoComplete="off"
-              />
-            </div>
           </div>
           
           <div style={{ marginTop: '1rem', display: 'flex', justifyContent: 'flex-end' }}>

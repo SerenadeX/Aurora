@@ -302,10 +302,10 @@ function LogList({ contacts, onEdit, onDelete, token, apiUrl, user, eventType = 
                     </td>
                     <td>
                       <input
-                        type="number"
-                        step="0.001"
+                        type="text"
+                        inputMode="decimal"
                         value={editForm.frequency}
-                        onChange={(e) => setEditForm(prev => ({ ...prev, frequency: e.target.value }))}
+                        onChange={(e) => setEditForm(prev => ({ ...prev, frequency: e.target.value.replace(',', '.') }))}
                         className="log-edit-input log-edit-freq"
                       />
                     </td>
