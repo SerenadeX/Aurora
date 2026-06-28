@@ -503,56 +503,82 @@ app.get('/api/admin/backups', authenticateToken, requireAdmin, async (req, res) 
 });
 
 app.post('/api/admin/import', authenticateToken, requireAdmin, async (req, res) => {
-  const { adifContent, replaceAll } = req.body;
-  
+  const { adifContent, replaceAll, contestType } = req.body;
+
   if (!adifContent) {
     return res.status(400).json({ error: 'ADIF content required' });
   }
-  
+
+  // contestType must be provided by the client (either detected or user-chosen)
+  if (!contestType || !['WFD', 'ARFD'].includes(contestType)) {
+    return res.status(400).json({ error: 'contestType must be WFD or ARFD' });
+  }
+
+  // Fetch club callsign from settings to use as fallback for station/operator
+  let clubCallsign = 'UNKNOWN';
   try {
-    const contacts = adifService.parseAdif(adifContent);
-    
+    const settingsRes = await pool.query(`SELECT value FROM settings WHERE key = 'club_callsign'`);
+    if (settingsRes.rows[0]?.value) clubCallsign = settingsRes.rows[0].value;
+  } catch (_) { /* fallback stays UNKNOWN */ }
+
+  try {
+    const { contacts } = adifService.parseAdif(adifContent, contestType);
+
     if (contacts.length === 0) {
       return res.status(400).json({ error: 'No valid contacts found in ADIF file' });
     }
-    
-    if (replaceAll) {
-      await pool.query('DELETE FROM contacts');
-      console.log('Cleared all existing contacts for import');
+
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+
+      if (replaceAll) {
+        // Only delete contacts belonging to the same contest type being imported
+        await client.query('DELETE FROM contacts WHERE contest_type = $1', [contestType]);
+        console.log(`Cleared existing ${contestType} contacts for import`);
+      }
+
+      let imported = 0;
+      for (const contact of contacts) {
+        await client.query(
+          `INSERT INTO contacts
+           (station_callsign, operator_callsign, contact_callsign, frequency, mode, class, section,
+            contest_type, contact_grid, contact_lat, contact_lon, contact_city, contact_state, timestamp)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
+          [
+            contact.station_callsign || clubCallsign,
+            contact.operator_callsign || clubCallsign,
+            contact.contact_callsign,
+            contact.frequency,
+            contact.mode,
+            contact.class,
+            contact.section,
+            contestType,
+            contact.contact_grid,
+            contact.contact_lat,
+            contact.contact_lon,
+            contact.contact_city,
+            contact.contact_state,
+            contact.timestamp
+          ]
+        );
+        imported++;
+      }
+
+      await client.query('COMMIT');
+      console.log(`Imported ${imported} ${contestType} contacts from ADIF`);
+      io.emit('contactsImported', { count: imported });
+      res.json({ success: true, imported });
+    } catch (err) {
+      await client.query('ROLLBACK');
+      console.error('Error importing ADIF, rolled back:', err);
+      res.status(500).json({ error: 'Import failed and was rolled back — no changes were made' });
+    } finally {
+      client.release();
     }
-    
-    let imported = 0;
-    for (const contact of contacts) {
-      await pool.query(
-        `INSERT INTO contacts 
-         (station_callsign, operator_callsign, contact_callsign, frequency, mode, class, section, 
-          contact_grid, contact_lat, contact_lon, contact_city, contact_state, timestamp)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
-        [
-          contact.station_callsign,
-          contact.operator_callsign,
-          contact.contact_callsign,
-          contact.frequency,
-          contact.mode,
-          contact.class,
-          contact.section,
-          contact.contact_grid,
-          contact.contact_lat,
-          contact.contact_lon,
-          contact.contact_city,
-          contact.contact_state,
-          contact.timestamp
-        ]
-      );
-      imported++;
-    }
-    
-    console.log(`Imported ${imported} contacts from ADIF`);
-    io.emit('contactsImported', { count: imported });
-    res.json({ success: true, imported });
   } catch (err) {
-    console.error('Error importing ADIF:', err);
-    res.status(500).json({ error: 'Server error' });
+    console.error('Error parsing ADIF:', err);
+    res.status(500).json({ error: 'Failed to parse ADIF file' });
   }
 });
 
