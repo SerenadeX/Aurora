@@ -94,7 +94,7 @@ function SectionLabels({ sectionCounts, sectionCenters, colorAssignments, sectio
       marker.addTo(map);
       markersRef.current.push(marker);
     });
-  }, [map, sectionCounts, sectionCenters, colorAssignments, sectionBounds]);
+  }, [map, sectionCounts, sectionCenters, colorAssignments, sectionBounds, isDark]);
   
   useEffect(() => {
     if (!paneCreated.current) {
