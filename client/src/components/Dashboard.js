@@ -5,6 +5,7 @@ import ObjectivesTracker from './ObjectivesTracker';
 import { WFD_OBJECTIVES, detectObjectives, calculateObjectiveMultiplier } from '../data/wfdObjectives';
 import CustomSelect from './CustomSelect';
 import { detectArfdObjectives, calculateArfdScore } from '../data/arfdObjectives';
+import { getSectionName } from '../data/sections';
 
 // Modes available for both contests. FT8/FT4 added for ARRD digital ops; SAT for ARFD satellite QSOs.
 const MODES = ['SSB', 'CW', 'FM', 'AM', 'FT8', 'FT4', 'RTTY', 'PSK31', 'OLIVIA', 'JS8', 'PACKET', 'SSTV', 'SAT'];
@@ -215,6 +216,7 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [lookupInfo, setLookupInfo] = useState(null);
+  const [sectionLookupName, setSectionLookupName] = useState(null);
   const [missingFields, setMissingFields] = useState([]);
 
   const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
@@ -377,6 +379,18 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
     }, 500);
   };
 
+  const handleSectionChange = (value) => {
+    const upper = value.toUpperCase();
+    setForm(prev => ({ ...prev, section: upper }));
+    if (upper.length >= 2) {
+      const name = getSectionName(upper);
+      // getSectionName returns the code itself when not found
+      setSectionLookupName(name !== upper ? name : null);
+    } else {
+      setSectionLookupName(null);
+    }
+  };
+
   const handleBandSelect = (freq) => {
     setForm(prev => ({ ...prev, frequency: freq.toString() }));
   };
@@ -420,6 +434,7 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
         gridsquare: ''
       });
       setLookupInfo(null);
+      setSectionLookupName(null);
       callsignInputRef.current?.focus();
     } catch (err) {
       setError(err.response?.data?.error || 'Failed to log contact');
@@ -447,6 +462,10 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
       time: contact.time || '',
       gridsquare: contact.contact_grid || ''
     });
+    if (contact.section) {
+      const name = getSectionName(contact.section);
+      setSectionLookupName(name !== contact.section ? name : null);
+    }
     callsignInputRef.current?.focus();
   };
 
@@ -461,6 +480,7 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
       time: '',
       gridsquare: ''
     });
+    setSectionLookupName(null);
   };
 
   const handleDelete = async (id) => {
@@ -629,7 +649,7 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
               <input
                 type="text"
                 value={form.section}
-                onChange={(e) => { setForm(prev => ({ ...prev, section: e.target.value.toUpperCase() })); setMissingFields(p => p.filter(f => f !== 'section')); }}
+                onChange={(e) => { handleSectionChange(e.target.value); setMissingFields(p => p.filter(f => f !== 'section')); }}
                 placeholder="CO"
                 maxLength="4"
                 autoComplete="off"
@@ -638,6 +658,16 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
                 style={{ textTransform: 'uppercase' }}
                 className={missingFields.includes('section') ? 'invalid' : ''}
               />
+              {sectionLookupName && (
+                <small style={{ color: 'var(--accent-aurora)', fontSize: '0.75rem' }}>
+                  {sectionLookupName}
+                </small>
+              )}
+              {!sectionLookupName && form.section === 'DX' && lookupInfo?.country && (
+                <small style={{ color: 'var(--accent-aurora)', fontSize: '0.75rem' }}>
+                  {lookupInfo.country}
+                </small>
+              )}
             </div>
             
             <div className="form-group">

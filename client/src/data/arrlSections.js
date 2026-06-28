@@ -39,7 +39,6 @@ const ARRL_SECTIONS = {
   "GA": { name: "Georgia", type: "state", states: ["Georgia"] },
   "OK": { name: "Oklahoma", type: "state", states: ["Oklahoma"] },
   "AZ": { name: "Arizona", type: "state", states: ["Arizona"] },
-  "HI": { name: "Hawaii", type: "state", states: ["Hawaii"] },
   "PR": { name: "Puerto Rico", type: "territory", states: ["Puerto Rico"] },
   "VI": { name: "Virgin Islands", type: "territory", states: [] },
   
@@ -219,20 +218,25 @@ const ARRL_SECTIONS = {
     counties: ["Andrews", "Armstrong", "Bailey", "Borden", "Brewster", "Briscoe", "Callahan", "Carson", "Castro", "Childress", "Cochran", "Coke", "Coleman", "Collingsworth", "Cottle", "Crane", "Crockett", "Crosby", "Culberson", "Dallam", "Dawson", "Deaf Smith", "Dickens", "Donley", "Ector", "El Paso", "Fisher", "Floyd", "Foard", "Gaines", "Garza", "Glasscock", "Gray", "Hale", "Hall", "Hansford", "Hardeman", "Hartley", "Haskell", "Hemphill", "Hockley", "Howard", "Hudspeth", "Hutchinson", "Irion", "Jeff Davis", "Jones", "Kent", "King", "Knox", "Lamb", "Lipscomb", "Loving", "Lubbock", "Lynn", "Martin", "Midland", "Mitchell", "Moore", "Motley", "Nolan", "Ochiltree", "Oldham", "Parmer", "Pecos", "Potter", "Presidio", "Randall", "Reagan", "Reeves", "Roberts", "Runnels", "Schleicher", "Scurry", "Shackelford", "Sherman", "Sterling", "Stonewall", "Sutton", "Swisher", "Taylor", "Terrell", "Terry", "Tom Green", "Upton", "Ward", "Wheeler", "Winkler", "Yoakum"]
   },
   
-  "PAC": { name: "Pacific", type: "territory", states: ["Guam", "American Samoa", "Northern Mariana Islands"] },
+  "PAC": { name: "Pacific", type: "territory", states: ["Hawaii", "Guam", "American Samoa", "Northern Mariana Islands"] },
   
   "MX": { name: "Mexico", type: "country", country: "Mexico" },
   "DX": { name: "DX", type: "dx" },
   
-  "MAR": { name: "Maritime", type: "canada", provinces: ["New Brunswick", "Newfoundland and Labrador", "Nova Scotia", "Prince Edward Island"] },
+  "NL": { name: "Newfoundland/Labrador", type: "canada", provinces: ["Newfoundland and Labrador"] },
+  "NB": { name: "New Brunswick", type: "canada", provinces: ["New Brunswick"] },
+  "NS": { name: "Nova Scotia", type: "canada", provinces: ["Nova Scotia"] },
+  "PE": { name: "Prince Edward Island", type: "canada", provinces: ["Prince Edward Island"] },
   "QC": { name: "Quebec", type: "canada", provinces: ["Quebec"] },
-  "ON": { name: "Ontario", type: "canada", provinces: ["Ontario"] },
-  "GTA": { name: "Greater Toronto Area", type: "canada_region", province: "Ontario" },
+  "ONE": { name: "Ontario East", type: "canada_region", province: "Ontario" },
+  "ONN": { name: "Ontario North", type: "canada_region", province: "Ontario" },
+  "ONS": { name: "Ontario South", type: "canada_region", province: "Ontario" },
+  "GH": { name: "Golden Horseshoe", type: "canada_region", province: "Ontario" },
   "MB": { name: "Manitoba", type: "canada", provinces: ["Manitoba"] },
   "SK": { name: "Saskatchewan", type: "canada", provinces: ["Saskatchewan"] },
   "AB": { name: "Alberta", type: "canada", provinces: ["Alberta"] },
   "BC": { name: "British Columbia", type: "canada", provinces: ["British Columbia"] },
-  "NT": { name: "Northern Territories", type: "canada", provinces: ["Northwest Territories", "Nunavut", "Yukon"] }
+  "TER": { name: "Territories", type: "canada", provinces: ["Northwest Territories", "Nunavut", "Yukon"] }
 };
 
 export function getCountySection(stateName, countyName) {
