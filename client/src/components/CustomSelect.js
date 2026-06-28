@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useCallback, useId } from 'react';
 import { createPortal } from 'react-dom';
 
 /**
@@ -21,6 +21,7 @@ function CustomSelect({ value, onChange, options, placeholder = 'Select...', cla
   const [rect, setRect] = useState(null);
   const containerRef = useRef(null);
   const listRef = useRef(null);
+  const listId = useId();
 
   // Normalize options to { value, label }
   const normalized = options.map(o =>
@@ -123,6 +124,7 @@ function CustomSelect({ value, onChange, options, placeholder = 'Select...', cla
         role="combobox"
         aria-expanded={open}
         aria-haspopup="listbox"
+        aria-controls={listId}
         tabIndex={disabled ? -1 : 0}
         onClick={() => { if (!disabled) { open ? close() : openList(); } }}
         onKeyDown={handleKeyDown}
@@ -136,6 +138,7 @@ function CustomSelect({ value, onChange, options, placeholder = 'Select...', cla
       {open && rect && createPortal(
         <ul
           ref={listRef}
+          id={listId}
           className="custom-select-list"
           role="listbox"
           style={listStyle}
