@@ -6,6 +6,7 @@ import { WFD_OBJECTIVES, detectObjectives, calculateObjectiveMultiplier } from '
 import CustomSelect from './CustomSelect';
 import { detectArfdObjectives, calculateArfdScore } from '../data/arfdObjectives';
 import { getSectionName } from '../data/sections';
+import { getDxCountry } from '../data/dxccPrefixes';
 
 // Modes available for both contests. FT8/FT4 added for ARRD digital ops; SAT for ARFD satellite QSOs.
 const MODES = ['SSB', 'CW', 'FM', 'AM', 'FT8', 'FT4', 'RTTY', 'PSK31', 'OLIVIA', 'JS8', 'PACKET', 'SSTV', 'SAT'];
@@ -663,11 +664,14 @@ function Dashboard({ token, user, socket, apiUrl, showObjectives, onCloseObjecti
                   {sectionLookupName}
                 </small>
               )}
-              {!sectionLookupName && form.section === 'DX' && lookupInfo?.country && (
-                <small style={{ color: 'var(--accent-aurora)', fontSize: '0.75rem' }}>
-                  {lookupInfo.country}
-                </small>
-              )}
+              {!sectionLookupName && form.section === 'DX' && (() => {
+                const country = lookupInfo?.country || getDxCountry(form.contactCallsign);
+                return country ? (
+                  <small style={{ color: 'var(--accent-aurora)', fontSize: '0.75rem' }}>
+                    {country}
+                  </small>
+                ) : null;
+              })()}
             </div>
             
             <div className="form-group">
