@@ -10,7 +10,7 @@ const STATE_TO_SECTION = {
   "Connecticut": "CT",
   "Delaware": "DE",
   "Georgia": "GA",
-  "Hawaii": "HI",
+  "Hawaii": "PAC",
   "Idaho": "ID",
   "Illinois": "IL",
   "Indiana": "IN",
@@ -50,16 +50,16 @@ const PROVINCE_TO_SECTION = {
   "Alberta": "AB",
   "British Columbia": "BC",
   "Manitoba": "MB",
-  "New Brunswick": "MAR",
-  "Newfoundland and Labrador": "MAR",
-  "Nova Scotia": "MAR",
-  "Prince Edward Island": "MAR",
-  "Ontario": "ON",
+  "New Brunswick": "NB",
+  "Newfoundland and Labrador": "NL",
+  "Nova Scotia": "NS",
+  "Prince Edward Island": "PE",
+  "Ontario": "ONS",
   "Quebec": "QC",
   "Saskatchewan": "SK",
-  "Northwest Territories": "NT",
-  "Nunavut": "NT",
-  "Yukon": "NT"
+  "Northwest Territories": "TER",
+  "Nunavut": "TER",
+  "Yukon": "TER"
 };
 
 export { STATE_TO_SECTION, PROVINCE_TO_SECTION };
