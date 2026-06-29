@@ -49,6 +49,21 @@ const CONTEST_ID_MAP = {
   'ARFD': 'ARRL-FIELD-DAY'
 };
 
+// Reverse map: ADIF CONTEST_ID values -> our contest type codes
+const CONTEST_ID_TO_TYPE = {
+  'WINTER-FIELD-DAY': 'WFD',
+  'WFD':              'WFD',
+  'ARRL-FIELD-DAY':   'ARFD',
+  'ARRL-FD':          'ARFD',
+  'FD':               'ARFD',
+  'FIELD-DAY':        'ARFD',
+};
+
+const detectContestType = (contestId) => {
+  if (!contestId) return null;
+  return CONTEST_ID_TO_TYPE[contestId.toUpperCase().trim()] || null;
+};
+
 const contactToAdif = (contact) => {
   const fields = [];
   
@@ -122,7 +137,7 @@ const parseAdifField = (record, fieldName) => {
   const match = record.match(regex);
   if (match) {
     const length = parseInt(match[1]);
-    return match[2].substring(0, length);
+    return match[2].substring(0, length).trim();
   }
   return null;
 };
@@ -144,41 +159,61 @@ const parseAdifDate = (dateStr, timeStr) => {
   return new Date(`${year}-${month}-${day}T${hours}:${minutes}:${seconds}Z`);
 };
 
-const parseAdif = (adifContent) => {
+const parseAdif = (adifContent, overrideContestType = null) => {
   const contacts = [];
-  
+  const contestTypesFound = new Set();
+
   const headerEnd = adifContent.toUpperCase().indexOf('<EOH>');
-  const recordsSection = headerEnd >= 0 
-    ? adifContent.substring(headerEnd + 5) 
+  const recordsSection = headerEnd >= 0
+    ? adifContent.substring(headerEnd + 5)
     : adifContent;
-  
+
+  // Also check header-level CONTEST_ID
+  const headerSection = headerEnd >= 0 ? adifContent.substring(0, headerEnd) : '';
+  const headerContestId = parseAdifField(headerSection, 'CONTEST_ID');
+  const headerContestType = detectContestType(headerContestId);
+
   const records = recordsSection.split(/<EOR>/i).filter(r => r.trim());
-  
+
   for (const record of records) {
     const callsign = parseAdifField(record, 'CALL');
     if (!callsign) continue;
-    
+
     const qsoDate = parseAdifField(record, 'QSO_DATE');
     const timeOn = parseAdifField(record, 'TIME_ON');
-    
+
+    // Determine contest type: override > per-record > header > null (ambiguous)
+    const recordContestId = parseAdifField(record, 'CONTEST_ID');
+    const recordContestType = detectContestType(recordContestId);
+    const contestType = overrideContestType || recordContestType || headerContestType;
+
+    if (contestType) contestTypesFound.add(contestType);
+
+    const latRaw = parseAdifField(record, 'LAT');
+    const lonRaw = parseAdifField(record, 'LON');
+
     contacts.push({
       contact_callsign: callsign.toUpperCase(),
       timestamp: parseAdifDate(qsoDate, timeOn),
       frequency: parseAdifField(record, 'FREQ') || '0',
       mode: (parseAdifField(record, 'MODE') || 'SSB').toUpperCase(),
-      station_callsign: parseAdifField(record, 'STATION_CALLSIGN') || parseAdifField(record, 'OPERATOR') || 'UNKNOWN',
-      operator_callsign: parseAdifField(record, 'OPERATOR') || parseAdifField(record, 'STATION_CALLSIGN') || 'UNKNOWN',
+      station_callsign: parseAdifField(record, 'STATION_CALLSIGN') || parseAdifField(record, 'OPERATOR') || null,
+      operator_callsign: parseAdifField(record, 'OPERATOR') || parseAdifField(record, 'STATION_CALLSIGN') || null,
       section: (parseAdifField(record, 'ARRL_SECT') || parseAdifField(record, 'VE_PROV') || 'DX').toUpperCase(),
       class: (parseAdifField(record, 'CLASS') || '1D').toUpperCase(),
       contact_grid: parseAdifField(record, 'GRIDSQUARE'),
-      contact_lat: parseAdifField(record, 'LAT') ? parseFloat(parseAdifField(record, 'LAT')) : null,
-      contact_lon: parseAdifField(record, 'LON') ? parseFloat(parseAdifField(record, 'LON')) : null,
+      contact_lat: latRaw ? parseFloat(latRaw) : null,
+      contact_lon: lonRaw ? parseFloat(lonRaw) : null,
       contact_city: parseAdifField(record, 'QTH'),
-      contact_state: parseAdifField(record, 'STATE')
+      contact_state: parseAdifField(record, 'STATE'),
+      contest_type: contestType  // may be null if ambiguous and no override
     });
   }
-  
-  return contacts;
+
+  // Ambiguous if no contest type could be determined from the file at all
+  const ambiguous = !overrideContestType && contestTypesFound.size === 0;
+
+  return { contacts, ambiguous, contestTypesFound: [...contestTypesFound] };
 };
 
 const ensureBackupDir = async () => {

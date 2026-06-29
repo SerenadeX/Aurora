@@ -122,30 +122,70 @@ function Admin({ token, apiUrl, onSettingsChange }) {
     fileInputRef.current?.click();
   };
 
+  const detectAdifContestType = (adifContent) => {
+    const CONTEST_ID_TO_TYPE = {
+      'WINTER-FIELD-DAY': 'WFD',
+      'WFD':              'WFD',
+      'ARRL-FIELD-DAY':   'ARFD',
+      'ARRL-FD':          'ARFD',
+      'FD':               'ARFD',
+      'FIELD-DAY':        'ARFD',
+    };
+    const match = adifContent.match(/<CONTEST_ID:\d+>([^<\r\n]+)/i);
+    if (match) {
+      const id = match[1].trim().toUpperCase();
+      return CONTEST_ID_TO_TYPE[id] || null;
+    }
+    return null;
+  };
+
   const handleFileSelect = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    
-    const replaceAll = window.confirm(
-      'Do you want to REPLACE ALL existing contacts with this import?\n\n' +
-      'Click OK to replace all contacts.\n' +
-      'Click Cancel to add contacts to existing data.'
-    );
-    
+
     setImportLoading(true);
     setError('');
     setSuccess('');
-    
+
     try {
       const adifContent = await file.text();
+
+      // Detect contest type from file; prompt user if ambiguous
+      let contestType = detectAdifContestType(adifContent);
+      if (!contestType) {
+        const choice = window.confirm(
+          'Could not detect the contest type from this ADIF file.\n\n' +
+          'Click OK for Winter Field Day (WFD)\n' +
+          'Click Cancel for ARRL Field Day (ARFD)'
+        );
+        contestType = choice ? 'WFD' : 'ARFD';
+      } else {
+        const label = contestType === 'WFD' ? 'Winter Field Day (WFD)' : 'ARRL Field Day (ARFD)';
+        const confirmed = window.confirm(
+          `Detected contest type: ${label}\n\nProceed with this import?`
+        );
+        if (!confirmed) {
+          e.target.value = '';
+          setImportLoading(false);
+          return;
+        }
+      }
+
+      const replaceAll = window.confirm(
+        `Replace all existing ${contestType} contacts with this import?\n\n` +
+        'Click OK to replace (other contest type contacts are kept).\n' +
+        'Click Cancel to add to existing contacts.'
+      );
+
       const response = await axios.post(`${apiUrl}/api/admin/import`, {
         adifContent,
-        replaceAll
+        replaceAll,
+        contestType
       }, {
         headers: { Authorization: `Bearer ${token}` }
       });
-      
-      setSuccess(`Imported ${response.data.imported} contacts${replaceAll ? ' (replaced all)' : ''}`);
+
+      setSuccess(`Imported ${response.data.imported} ${contestType} contacts${replaceAll ? ' (replaced existing)' : ''}`);
     } catch (err) {
       setError(err.response?.data?.error || 'Failed to import ADIF');
     } finally {
