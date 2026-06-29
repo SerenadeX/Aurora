@@ -137,7 +137,7 @@ const parseAdifField = (record, fieldName) => {
   const match = record.match(regex);
   if (match) {
     const length = parseInt(match[1]);
-    return match[2].substring(0, length);
+    return match[2].substring(0, length).trim();
   }
   return null;
 };
