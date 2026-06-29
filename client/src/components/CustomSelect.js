@@ -77,11 +77,17 @@ function CustomSelect({ value, onChange, options, placeholder = 'Select...', cla
   const handleKeyDown = (e) => {
     if (disabled) return;
     switch (e.key) {
-      case 'Enter':
       case ' ':
         e.preventDefault();
         if (!open) { openList(); setFocusedIndex(normalized.findIndex(o => String(o.value) === String(value))); }
         else if (focusedIndex >= 0) { onChange(normalized[focusedIndex].value); close(); }
+        break;
+      case 'Enter':
+        if (open) {
+          e.preventDefault();
+          if (focusedIndex >= 0) { onChange(normalized[focusedIndex].value); close(); }
+        }
+        // When closed, let Enter bubble up to submit the form
         break;
       case 'ArrowDown':
         e.preventDefault();
